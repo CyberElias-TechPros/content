@@ -9,6 +9,11 @@ export interface Env {
   ENVIRONMENT: string;
   CORS_ORIGIN: string;
   SESSION_SECRET: string;
+  /** WebAuthn relying party. Must match the deployed domain exactly or passkeys will fail. */
+  WEBAUTHN_RP_ID?: string;
+  WEBAUTHN_RP_NAME?: string;
+  WEBAUTHN_ORIGIN?: string;
+  WEBAUTHN_EXTRA_ORIGINS?: string;
 }
 
 export type Ctx = {

@@ -8,6 +8,7 @@ import LockIcon from "@mui/icons-material/Lock";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { LEVELS, levelForXp } from "@createsphere/shared-config";
+import SecurityPanel from "../components/SecurityPanel";
 
 interface PublicProfile {
   id: string; username: string; display_name: string | null; bio: string | null;
@@ -99,6 +100,7 @@ export default function Profile() {
         <Tab label="Communities" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
         {isMe && <Tab label="Wallet" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />}
         {isMe && <Tab label="Studio projects" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />}
+        {isMe && <Tab label="Security" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />}
       </Tabs>
 
       {tab === 0 && (
@@ -173,6 +175,8 @@ export default function Profile() {
           {(projects?.length ?? 0) === 0 && <Grid item xs={12}><Typography sx={{ color: "text.secondary", fontSize: 14 }}>No Studio projects yet.</Typography></Grid>}
         </Grid>
       )}
+
+      {tab === 4 && isMe && <SecurityPanel />}
     </Box>
   );
 }

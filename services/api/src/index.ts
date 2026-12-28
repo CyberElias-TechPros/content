@@ -12,6 +12,7 @@ import { ApiError } from "./lib/errors";
 import { Router } from "./lib/router";
 import { authenticate } from "./middleware/auth";
 import { authRoutes } from "./modules/auth/routes";
+import { webauthnRoutes } from "./modules/auth/webauthn-routes";
 import { userRoutes } from "./modules/users/routes";
 import { communityRoutes } from "./modules/communities/routes";
 import { postRoutes } from "./modules/posts/routes";
@@ -31,6 +32,7 @@ const api = new Router();
 // Compose the modular monolith: one deploy, one DB, explicit domain seams.
 api
   .absorb(authRoutes)
+  .absorb(webauthnRoutes)
   .absorb(userRoutes)
   .absorb(communityRoutes)
   .absorb(postRoutes)

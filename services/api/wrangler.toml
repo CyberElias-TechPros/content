@@ -7,6 +7,9 @@ compatibility_date = "2024-09-09"
 [vars]
 ENVIRONMENT = "development"
 CORS_ORIGIN = "http://localhost:5173"
+# Passkeys: in development the relying party is derived from the page Origin.
+# Production MUST set these explicitly (see [env.production.vars]).
+WEBAUTHN_RP_NAME = "CreateSphere"
 
 [[d1_databases]]
 binding = "DB"
@@ -23,7 +26,7 @@ enabled = true
 
 [env.staging]
 name = "createsphere-api-staging"
-vars = { ENVIRONMENT = "staging", CORS_ORIGIN = "https://staging.createsphere.example" }
+vars = { ENVIRONMENT = "staging", CORS_ORIGIN = "https://staging.createsphere.example", WEBAUTHN_RP_NAME = "CreateSphere", WEBAUTHN_RP_ID = "staging.createsphere.example", WEBAUTHN_ORIGIN = "https://staging.createsphere.example" }
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "createsphere-db-staging"
@@ -35,7 +38,7 @@ bucket_name = "createsphere-media-staging"
 
 [env.production]
 name = "createsphere-api"
-vars = { ENVIRONMENT = "production", CORS_ORIGIN = "https://createsphere.example" }
+vars = { ENVIRONMENT = "production", CORS_ORIGIN = "https://createsphere.example", WEBAUTHN_RP_NAME = "CreateSphere", WEBAUTHN_RP_ID = "createsphere.example", WEBAUTHN_ORIGIN = "https://createsphere.example" }
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "createsphere-db"

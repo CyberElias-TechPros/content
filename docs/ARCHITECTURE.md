@@ -45,8 +45,9 @@ Every error is `{ error: { code, message, requestId, details? } }` with a stable
 
 | Concern | Implementation |
 |---|---|
+| Primary auth | WebAuthn passkeys — no shared secret, ~1 ms CPU. Full model in `AUTH.md` |
 | Sessions | 32-byte random token in an `HttpOnly; Secure; SameSite=Lax` cookie; only a SHA-256 hash is stored; revocable server-side; 30-day expiry |
-| Passwords | PBKDF2-SHA256, per-user salt, constant-time comparison. See `ZERO_COST_STACK.md` §2 for the CPU constraint |
+| Passwords (fallback) | PBKDF2-SHA256, per-user salt, constant-time comparison. Optional — accounts may have none (`has_password = 0`) |
 | Authorisation | Enforced in `middleware/permissions.ts` **and** re-asserted in each handler. The client never decides access |
 | CSRF | SameSite=Lax + all mutations require `Content-Type: application/json` |
 | Enumeration | Login returns one uniform error for wrong email and wrong password |
@@ -110,6 +111,7 @@ Honest list — these are planned, not forgotten:
 
 - **No media upload endpoint yet.** R2 binding and `media_assets` table exist; the upload/sign path is Phase 3.
 - **No password reset or email verification flow.** Tables exist; delivery is intentionally deferred (no email provider).
+- **No account recovery for passkey-only accounts.** This is the sharpest remaining gap — see `AUTH.md` §4.
 - **No scheduled jobs wired.** `job_runs` exists; mission refresh and rate-limit pruning need a Cron Trigger.
 - **Community post approval is partially wired** — `require_post_approval` gates creation, but there is no moderator approval UI for pending posts.
 - **Search is `LIKE`-based** and will not scale past roughly 100k posts.

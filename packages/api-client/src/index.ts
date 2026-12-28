@@ -56,6 +56,18 @@ export function createApiClient({ baseUrl, fetchFn = fetch }: ApiClientOptions) 
     login: (payload: unknown) => post("/auth/login", payload),
     logout: () => post("/auth/logout"),
     me: () => get("/auth/me"),
+    setPassword: (payload: unknown) => post("/auth/password", payload),
+
+    // Passkeys (WebAuthn) — primary authentication method
+    webauthnConfig: () => get("/auth/webauthn/config"),
+    signupPasskeyOptions: (payload: unknown) => post("/auth/webauthn/signup/options", payload),
+    signupPasskeyVerify: (payload: unknown) => post("/auth/webauthn/signup/verify", payload),
+    registerPasskeyOptions: () => post("/auth/webauthn/register/options"),
+    registerPasskeyVerify: (payload: unknown) => post("/auth/webauthn/register/verify", payload),
+    passkeyLoginOptions: (payload: unknown) => post("/auth/webauthn/login/options", payload),
+    passkeyLoginVerify: (payload: unknown) => post("/auth/webauthn/login/verify", payload),
+    listPasskeys: () => get("/auth/webauthn/credentials"),
+    removePasskey: (id: string) => del(`/auth/webauthn/credentials/${encodeURIComponent(id)}`),
     // Users
     updateMe: (payload: unknown) => patch("/users/me", payload),
     completeOnboarding: (payload: unknown) => post("/users/me/onboarding", payload),

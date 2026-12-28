@@ -26,7 +26,8 @@ Classification legend:
 | API runtime | Cloudflare Workers (Free plan) | **C** | **100,000 requests/day**, 10 ms CPU/invocation, 50 subrequests/invocation. Exceeding returns error 1027 until 00:00 UTC. |
 | Database | Cloudflare D1 (Free plan) | **C** | **5M rows read/day**, **100,000 rows written/day**, 5 GB total storage, 500 MB per database, 10 databases, 50 queries per Worker invocation. |
 | Object storage | Cloudflare R2 (Free) | **C** | 10 GB-month storage, 1M Class A ops/month, 10M Class B ops/month, **egress free**. |
-| Auth | Self-implemented (WebCrypto PBKDF2 + opaque session tokens) | **A** | No vendor. Runs inside the Worker. |
+| Auth — primary | WebAuthn passkeys via `@simplewebauthn/server` (MIT) | **A** | No vendor, no account, no key. ECDSA verification ~1 ms. |
+| Auth — fallback | Self-implemented PBKDF2 + opaque session tokens | **A** | No vendor, but ~35 ms CPU — see §2. |
 | Email | In-app notifications only | **A** | No email provider connected. Nothing to exhaust. |
 | AI inference | None in MVP | — | Guided workflows only. Prompts are copy-paste into a tool the member already uses. |
 | Payments | Schema only, `is_active = 0` | — | No provider, no keys, no billing. |
@@ -42,29 +43,33 @@ Sources (checked 2026-12-28):
 
 ---
 
-## 2. The one constraint that genuinely does not fit
+## 2. The CPU constraint — RESOLVED with passkeys
 
-**Password hashing exceeds the Workers Free CPU budget.**
+**The problem.** PBKDF2-SHA256 at 210,000 iterations costs ~35 ms of CPU (measured: a login round trip took
+35–40 ms). The Workers Free plan allows **10 ms CPU per invocation**. Password-first auth could not fit the
+$0 stack.
 
-Measured locally: a login round trip with PBKDF2-SHA256 at 210,000 iterations takes ~35–40 ms of CPU.
-The Workers Free plan allows **10 ms CPU per invocation**. Even at 100,000 iterations it is roughly 17 ms.
+**The decision.** Passkeys (WebAuthn) are now the primary authentication method. Signature verification is
+~1 ms, so sign-in fits easily inside the free CPU budget, and it removes the phishing and password-reuse
+surface at the same time. Implementation and security properties: `AUTH.md`.
 
-This is a real conflict with the $0 mandate and it needs an owner decision, because every option is a
-trade-off between cost, security and convenience:
-
-| Option | Cost | Security | Verdict |
+| Path | CPU cost | Fits Workers Free? | Status |
 |---|---|---|---|
-| **Passkeys (WebAuthn) as primary auth**, password as optional fallback | $0 — signature verification is ~1 ms | Strongest option available; phishing-resistant | **Recommended** |
-| Reduce PBKDF2 to ~50,000 iterations on Free | $0 | Weak by 2026 standards; offline cracking becomes feasible | Not recommended |
-| Accept Workers Paid ($5/month) for the API | $5/month | Current implementation works unchanged | Excluded by the mandate |
-| Run the API on an existing server the owner controls (Class F) | $0 *if* the resource exists | Current implementation works unchanged | Fallback if a server exists |
-| Magic-link email login | Needs an email provider → Class C/D | Good, but adds a dependency | Deferred |
+| Passkey sign-up | ~1–2 ms | Yes | **Default flow** |
+| Passkey sign-in | ~1 ms | Yes | **Default flow** |
+| Password sign-in | ~35 ms | No | Fallback; requires Class A/F hosting |
+| Set/change password | ~35 ms | No | Rare, explicit member action |
 
-**Current state:** the implementation is correct and secure as written; it fits Workers Paid or any
-Node/Deno host (Class A/F). It will hit the CPU ceiling on Workers Free at login. This must be resolved
-before public launch — see `IMPLEMENTATION_PLAN.md` §7, Risk R1.
+**What this means operationally.** Passkey accounts (the default) run entirely within the free tier. A member
+who chooses a password fallback will be served correctly, but that request is the one operation that can
+exceed the CPU budget on Workers Free. Options, in order of preference:
 
----
+1. **Self-host the API on a machine the owner already controls** (Class F) — everything works unchanged.
+2. **Keep passwords off the hosted free tier** — passkey-only accounts; the password UI simply is not offered.
+3. Workers Paid ($5/month) — excluded by the mandate.
+
+Until (1) or (2) is chosen, do not advertise password sign-in on the public deployment. The web client
+already defaults to passkey sign-up and only reveals the password path on request.
 
 ## 3. Quota-exhaustion behaviour (by design, not by hope)
 

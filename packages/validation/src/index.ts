@@ -37,6 +37,14 @@ export const registerSchema = z.object({
   locale: z.string().max(16).default("en"),
 });
 
+export const passkeySignupSchema = z.object({
+  email: emailSchema,
+  username: usernameSchema,
+  displayName: z.string().min(1).max(80).optional(),
+  timezone: z.string().max(64).default("UTC"),
+  locale: z.string().max(16).default("en"),
+});
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(128),

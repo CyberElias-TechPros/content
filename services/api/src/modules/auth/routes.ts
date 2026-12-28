@@ -6,7 +6,7 @@ import { Router } from "../../lib/router";
 import { ok } from "../../lib/response";
 import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validate";
-import { loginSchema, registerSchema } from "@createsphere/validation";
+import { loginSchema, passwordSchema, registerSchema } from "@createsphere/validation";
 import { dateOnlyInTimezone, hashPassword, isoPlusDays, nowIso, randomHex, sha256Hex, uuid, verifyPassword } from "../../lib/crypto";
 import { batch, execute, queryOne } from "../../lib/db";
 import { enforceRateLimit } from "../../middleware/rate-limit";
@@ -49,8 +49,8 @@ authRoutes.post("/auth/register", async (ctx) => {
   await batch(ctx.env, [
     {
       sql: `INSERT INTO users (id, email, email_normalized, username, username_normalized, password_hash, password_salt,
-              password_iterations, locale, timezone, terms_accepted_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              password_iterations, has_password, primary_auth, locale, timezone, terms_accepted_at, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'password', ?, ?, ?, ?, ?)`,
       params: [userId, input.email.trim(), emailNormalized, input.username, usernameNormalized, hash, salt, iterations,
         input.locale, input.timezone, now, now, now],
     },
@@ -115,9 +115,9 @@ authRoutes.post("/auth/login", async (ctx) => {
 
   const user = await queryOne<{
     id: string; username: string; password_hash: string; password_salt: string;
-    password_iterations: number; account_status: string; timezone: string;
+    password_iterations: number; account_status: string; timezone: string; has_password: number;
   }>(ctx.env,
-    `SELECT id, username, password_hash, password_salt, password_iterations, account_status, timezone
+    `SELECT id, username, password_hash, password_salt, password_iterations, account_status, timezone, has_password
        FROM users WHERE email_normalized = ?`,
     [input.email.trim().toLowerCase()]);
 
@@ -125,6 +125,12 @@ authRoutes.post("/auth/login", async (ctx) => {
   const invalid = ApiError.unauthenticated("Email or password is incorrect");
   if (!user) throw invalid;
   if (user.account_status === "suspended") throw ApiError.forbidden("This account is suspended");
+
+  // Passkey-only accounts have no password to check. Said plainly, because "incorrect"
+  // would send the member into a reset loop that cannot help them.
+  if (user.has_password !== 1) {
+    throw ApiError.validation("This account signs in with a passkey. Use “Sign in with a passkey” instead.");
+  }
 
   const valid = await verifyPassword(input.password, {
     hash: user.password_hash, salt: user.password_salt, iterations: user.password_iterations,
@@ -175,6 +181,8 @@ authRoutes.get("/auth/me", async (ctx) => {
             COALESCE(cb.balance, 0) AS coins,
             COALESCE(rc.balance, 0) AS credits,
             COALESCE(rs.score, 0) AS reputation,
+            u.has_password, u.primary_auth,
+            (SELECT COUNT(*) FROM webauthn_credentials wc WHERE wc.user_id = u.id) AS passkey_count,
             os.completed_at AS onboarding_completed_at
        FROM users u
        LEFT JOIN profiles p ON p.user_id = u.id
@@ -186,4 +194,54 @@ authRoutes.get("/auth/me", async (ctx) => {
       WHERE u.id = ?`, [auth.id]);
   if (!row) throw ApiError.notFound("Account not found");
   return ok(ctx, row);
+});
+
+/**
+ * Sets or changes a password. For passkey-first members this is the "add a backup way in"
+ * action; for password members it is a normal change.
+ *
+ * Note: this is the only request that performs PBKDF2. It is deliberately rare, and on the
+ * Workers Free CPU budget it is the one endpoint that may be slow — see docs/ZERO_COST_STACK.md.
+ */
+authRoutes.post("/auth/password", async (ctx) => {
+  const auth = requireUser(ctx);
+  const ip = ctx.req.headers.get("CF-Connecting-IP") ?? "unknown";
+  await enforceRateLimit(ctx, "login", await sha256Hex(`set-password:${auth.id}:${ip}`));
+
+  const body = (await ctx.req.json().catch(() => ({}))) as { password?: string; currentPassword?: string };
+  const parsed = passwordSchema.safeParse(body.password);
+  if (!parsed.success) {
+    throw ApiError.validation(parsed.error.issues[0]?.message ?? "Password does not meet requirements");
+  }
+
+  const user = await queryOne<{
+    password_hash: string; password_salt: string; password_iterations: number; has_password: number;
+  }>(ctx.env, `SELECT password_hash, password_salt, password_iterations, has_password FROM users WHERE id = ?`, [auth.id]);
+  if (!user) throw ApiError.notFound("Account not found");
+
+  // Changing an existing password requires proving you know the current one.
+  if (user.has_password === 1) {
+    if (!body.currentPassword) throw ApiError.validation("Enter your current password");
+    const okCurrent = await verifyPassword(body.currentPassword, {
+      hash: user.password_hash, salt: user.password_salt, iterations: user.password_iterations,
+    });
+    if (!okCurrent) throw ApiError.unauthenticated("Your current password is incorrect");
+  }
+
+  const { hash, salt, iterations } = await hashPassword(parsed.data);
+  const now = nowIso();
+  await batch(ctx.env, [
+    {
+      sql: `UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, has_password = 1, updated_at = ?
+             WHERE id = ?`,
+      params: [hash, salt, iterations, now, auth.id],
+    },
+    {
+      sql: `INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, request_id, created_at)
+            VALUES (?, ?, 'auth.password.set', 'user', ?, ?, ?)`,
+      params: [uuid(), auth.id, auth.id, ctx.requestId, now],
+    },
+  ]);
+
+  return ok(ctx, { updated: true });
 });

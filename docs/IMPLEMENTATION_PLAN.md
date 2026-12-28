@@ -33,10 +33,15 @@ The foundation is built and running locally.
 | Automated browser E2E | **Not started** | — |
 | Deployment to real infrastructure | **Not started** | No Cloudflare account connected yet |
 
-**Two things must be resolved before any public exposure:**
+| Passkeys (WebAuthn) — primary auth | Done & tested | Sign-up, sign-in, add/remove, replay + tamper rejection; 9 unit tests with a synthetic authenticator, 18 end-to-end checks over HTTP |
+| Password fallback | Done | Legacy accounts still work; passkey-only accounts are told exactly why |
 
-1. **R1 — Password hashing CPU ceiling** (see §7). Workers Free allows 10 ms CPU; PBKDF2 takes ~35 ms.
+**Still outstanding before any public exposure:**
+
+1. ~~R1 — Password hashing CPU ceiling~~ → **resolved with passkeys** (`AUTH.md`).
 2. **No deployment yet.** Everything runs against local D1.
+3. **No account recovery.** Losing every passkey with no backup password means a lost account. Recovery needs
+   an email provider, which the mandate excludes. Mitigation: prompt for a backup password after onboarding.
 
 ---
 
@@ -66,8 +71,8 @@ Goal: a real URL, a real database, and no known way to break it.
 
 ### Tasks
 
-1. **Resolve R1 (auth CPU)** — owner decision required. Recommendation: WebAuthn passkeys as primary,
-   password as secondary. If a self-hosted server exists (Class F), keep passwords and move the API there.
+1. ~~Resolve R1 (auth CPU)~~ — **done, passkeys shipped.** Remaining decision: whether the hosted free
+   tier offers password fallback at all (§7 R1).
 2. **Create Cloudflare resources** — production + staging D1 databases, two R2 buckets, two Workers.
    No billing details added. Confirm the account is on the Free plan.
 3. **Wire `wrangler.toml`** with real `database_id` values; move secrets to `wrangler secret put SESSION_SECRET`.
@@ -300,7 +305,8 @@ default, and every one of them must not degrade the free core.
 
 | # | Risk | Impact | Mitigation | Owner |
 |---|---|---|---|---|
-| **R1** | Password hashing exceeds Workers Free 10 ms CPU | **Blocks public launch** | Passkeys first / self-hosted API / documented iteration reduction — decision required | Owner |
+| **R1** | ~~Password hashing exceeds Workers Free CPU~~ → passkeys shipped | Resolved for passkey accounts | Passwords remain a fallback that needs Class A/F hosting; decide whether to offer them on the free tier | Owner |
+| **R11** | Member loses every passkey and has no password | High — permanent account loss | Nudge for a backup password post-onboarding; email recovery blocked by the $0 mandate | Phase 2 |
 | R2 | Empty communities at launch kill retention | High | Seed 7 communities with real content before signups; closed beta first | Founder |
 | R3 | Feature sprawl before retention is proven | High | Phase 5 decision gate is binding; monetisation waits | Owner |
 | R4 | XP farming via low-effort posts | Medium | Daily caps, trust tiers, idempotency, moderation | Built |
