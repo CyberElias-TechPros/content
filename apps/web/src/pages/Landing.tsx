@@ -1,6 +1,6 @@
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { Box, Button, Card, Container, Grid, Link, Stack, Typography } from "@mui/material";
-import { motion } from "framer-motion";
+import "./../styles/motion.css";
 import GroupsIcon from "@mui/icons-material/Groups";
 import SchoolIcon from "@mui/icons-material/School";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
@@ -19,7 +19,7 @@ export default function Landing() {
   return (
     <Box sx={{ minHeight: "100vh", background: "radial-gradient(1200px 600px at 50% -10%, #ece9ff 0%, #f6f7fb 45%, #f6f7fb 100%)" }}>
       <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+        <div className="cs-rise">
           <Stack spacing={2.5} alignItems="center" textAlign="center">
             <Box sx={{ px: 1.5, py: 0.5, borderRadius: 99, bgcolor: "rgba(91,75,219,0.1)", color: "primary.main", fontSize: 13, fontWeight: 700 }}>
               Learn. Create. Connect. Play. Grow.
@@ -43,12 +43,12 @@ export default function Landing() {
               Free to join. No credit card. Your core experience stays free.
             </Typography>
           </Stack>
-        </motion.div>
+        </div>
 
         <Grid container spacing={2} sx={{ mt: { xs: 6, md: 9 } }}>
           {PILLARS.map((p, i) => (
             <Grid item xs={12} sm={6} md={3} key={p.title}>
-              <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 + i * 0.08 }}>
+              <div className="cs-rise-card" style={{ "--i": i } as React.CSSProperties}>
                 <Card sx={{ p: 2.5, height: "100%" }}>
                   <Box sx={{ width: 42, height: 42, borderRadius: 2.5, bgcolor: "rgba(91,75,219,0.1)", color: "primary.main", display: "grid", placeItems: "center", mb: 1.5 }}>
                     {p.icon}
@@ -56,7 +56,7 @@ export default function Landing() {
                   <Typography sx={{ fontWeight: 700, mb: 0.5 }}>{p.title}</Typography>
                   <Typography sx={{ fontSize: 13.5, color: "text.secondary" }}>{p.text}</Typography>
                 </Card>
-              </motion.div>
+              </div>
             </Grid>
           ))}
         </Grid>

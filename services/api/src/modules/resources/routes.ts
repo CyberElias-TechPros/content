@@ -5,6 +5,7 @@ import { requireUser } from "../../middleware/permissions";
 import { batch, queryAll, queryOne } from "../../lib/db";
 import { nowIso, uuid } from "../../lib/crypto";
 import { awardReward } from "../rewards/engine";
+import { PUBLIC_REVALIDATE } from "../../lib/httpcache";
 
 export const resourceRoutes = new Router();
 
@@ -26,7 +27,7 @@ resourceRoutes.get("/resources", async (ctx) => {
        LEFT JOIN categories cat ON cat.id = r.category_id
       WHERE ${clauses.join(" AND ")}
       ORDER BY r.save_count DESC, r.created_at DESC LIMIT 60`, params);
-  return ok(ctx, rows);
+  return ok(ctx, rows, { cache: PUBLIC_REVALIDATE });
 }, false);
 
 resourceRoutes.get("/resources/:slug", async (ctx) => {

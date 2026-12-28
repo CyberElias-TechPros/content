@@ -19,6 +19,7 @@ import { ok } from "../../lib/response";
 import { ApiError } from "../../lib/errors";
 import { queryAll } from "../../lib/db";
 import type { Env } from "../../lib/response";
+import { PUBLIC_REVALIDATE } from "../../lib/httpcache";
 
 export const searchRoutes = new Router();
 
@@ -190,5 +191,5 @@ searchRoutes.get("/search", async (ctx) => {
       courses: courses.items,
     },
     total,
-  });
+  }, { cache: PUBLIC_REVALIDATE });
 }, false);

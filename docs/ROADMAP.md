@@ -464,6 +464,22 @@ an accessibility gate, and a moderation badge with a failing test fixed twice be
 - `[ ]` 05.6 `manifest.webmanifest` + favicon set (installable PWA, free)
 - `[ ]` 05.7 `robots.txt` + canonical URLs; note client-rendered meta is a floor, not a substitute for prerendering
 
+**WEB-07 Performance** — `[~]` (measured; first paint still needs JS)
+- `[x]` 07.1 `scripts/perf-audit.mjs` — measures the built artifact, not the source: initial JS graph, gzip/brotli,
+  lazy chunks, fonts, third-party origins, preloads; `--api` samples live endpoints
+- `[x]` 07.2 Only the landing page is eager; Login, Register, Shell, NotFound are route-split (**−44% initial gzip**)
+- `[x]` 07.3 Landing entrance animation is CSS keyframes, not framer-motion (~35 kB gz off the critical path) — and
+  it now honours `prefers-reduced-motion`, which the JS version could not
+- `[x]` 07.4 `vendor-react` / `vendor-query` chunk split: verified by editing app code and diffing hashes — a deploy
+  now re-sends 65.6 kB gz instead of 118.5
+- `[x]` 07.5 Inter self-hosted (one variable woff2, 49 kB, preloaded, `swap`); **third-party origins 2 → 0**
+- `[x]` 07.6 `_headers`: `/assets/*` immutable for a year, `index.html` must-revalidate
+- `[x]` 07.7 Service worker: shell precache, cache-first hashed assets, offline shell, API never intercepted
+- `[x]` 07.8 Static headers and service worker verified by `scripts/sw-test.mjs` (9 checks) in CI
+- `[ ]` 07.9 **Prerender the landing page** — the single largest remaining win; 122 kB gz of JS still precedes paint
+- `[ ]` 07.10 `srcset` for post images — needs upload-time variants or paid resizing; single 2048px WebP today
+- `[ ]` 07.11 Real-device measurement (Lighthouse on the deployed origin) — all current numbers are artifact-based
+
 **WEB-06 Responsiveness** — `[~]`
 - `[x]` 06.1 MUI breakpoints used throughout
 - `[ ]` 06.2 Real-device check on a small Android phone and a tablet

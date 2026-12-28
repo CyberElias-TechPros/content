@@ -1,0 +1,26 @@
+# HTTP headers for the web app, served by Cloudflare Pages.
+#
+# Vite content-hashes everything in /assets (index-9f3a2b.js, inter-latin-wght-normal-CYcOjjCb.woff2), so those
+# files are byte-identical forever and can be cached for a year with `immutable` — the strongest promise a server
+# can make, and the one that makes a repeat visit free. It is only safe *because* the name changes when the content
+# does; a deploy produces new filenames, so nothing stale can be addressed.
+#
+# index.html is the opposite: it is the file that points at the new hashes, so caching it would leave returning
+# visitors on an old deployment, requesting chunks that no longer exist. It must revalidate every time, which is
+# one conditional request that usually costs 304 bytes.
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+# The service worker controls what everyone else sees, so it must never be pinned by a stale cache.
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Everything else (favicon, manifest) changes rarely but is not hashed, so it gets a day and revalidation.
+/*
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

@@ -8,6 +8,7 @@ import { batch, decodeCursor, encodeCursor, execute, parseJson, queryAll, queryO
 import { dateOnlyInTimezone, nowIso, uuid } from "../../lib/crypto";
 import { enforceRateLimit } from "../../middleware/rate-limit";
 import { awardReward } from "../rewards/engine";
+import { PUBLIC_REVALIDATE } from "../../lib/httpcache";
 
 export const postRoutes = new Router();
 
@@ -40,7 +41,13 @@ postRoutes.get("/feed", async (ctx) => {
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
     const last = page[page.length - 1];
-    return ok(ctx, page.map(decorate), { hasMore, nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : undefined });
+    return ok(ctx, page.map(decorate), {
+      hasMore,
+      nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : undefined,
+      // "following" is personal, so `cacheHeaders` downgrades this to `private` when a session is present. Marking
+      // it here only affects the anonymous case, which is the same feed for everybody.
+      cache: PUBLIC_REVALIDATE,
+    });
   }
 
   // "For you": interest-weighted. Deterministic ranking, no ML service, cheap in D1.
@@ -74,7 +81,13 @@ postRoutes.get("/feed", async (ctx) => {
   const last = page[page.length - 1];
   const mediaIndex = await resolveMedia(ctx.env, page.flatMap((r) => parseJson<string[]>(r.media_ids, [])));
   return ok(ctx, page.map((r) => withMedia(r, mediaIndex)),
-    { hasMore, nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : undefined });
+    {
+      hasMore,
+      nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : undefined,
+      // Identical for every anonymous visitor; `cacheHeaders` turns this into `private` the moment a session
+      // cookie is present, which is what keeps a personalised ranking out of a shared cache.
+      cache: PUBLIC_REVALIDATE,
+    });
 }, false);
 
 interface MediaRef { id: string; url: string; contentType: string; byteSize: number; width: number | null; height: number | null }
