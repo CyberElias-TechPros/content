@@ -30,7 +30,8 @@
     "audit:a11y": "python3 scripts/a11y-audit.py",
     "preflight": "node scripts/preflight.mjs",
     "perf": "node scripts/perf-audit.mjs",
-    "perf:api": "node scripts/perf-audit.mjs --api"
+    "perf:api": "node scripts/perf-audit.mjs --api",
+    "test:sw": "node scripts/sw-test.mjs"
   },
   "engines": {
     "node": ">=20"
