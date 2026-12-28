@@ -2,16 +2,25 @@ import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./lib/auth";
-import Shell from "./components/Shell";
 import ErrorBoundary from "./components/ErrorBoundary";
-import NotFound from "./pages/NotFound";
 
-/** Route-level code splitting: keeps the first paint small.
- *  The landing/auth pages stay eager because they are the first screen for new visitors. */
+/**
+ * Route-level code splitting: keeps the first paint small.
+ *
+ * Only the landing page is eager. It used to be joined by the sign-in form, the sign-up form and the authenticated
+ * shell — which put the shell's Drawer/Menu/Badge, the registration form's zod schemas and password checks, and all
+ * their MUI dependencies on the critical path. Someone who reads the landing page and leaves was downloading the
+ * app's entire authenticated surface to do it.
+ *
+ * The trade is one extra round trip *after* first paint, on the single navigation where a brief "Booting" state is
+ * expected anyway.
+ */
 import Landing from "./pages/Landing";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
 
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Shell = lazy(() => import("./components/Shell"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Recovery = lazy(() => import("./pages/Recovery"));
 const Feed = lazy(() => import("./pages/Feed"));

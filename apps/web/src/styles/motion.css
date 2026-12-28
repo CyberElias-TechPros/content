@@ -1,0 +1,40 @@
+/*
+ * The landing page's entrance animation, in CSS.
+ *
+ * It was framer-motion, which meant ~35 kB gzipped of animation runtime sat on the critical path of the only page
+ * every visitor sees — to animate five elements once, with fixed values. The motion is identical: the same 16px
+ * rise, the same durations, the same stagger. What changed is that the browser's compositor does it for free
+ * instead of a library parsing props at runtime.
+ *
+ * This also adds something the previous version did not have at all: `prefers-reduced-motion` compliance. An
+ * animation that cannot be turned off is an accessibility bug, and it was one here.
+ */
+@keyframes cs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cs-rise {
+  animation: cs-rise 0.5s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+}
+
+.cs-rise-card {
+  /* --i is set inline per card, so four cards stagger without four classes. */
+  animation: cs-rise 0.4s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+  animation-delay: calc(0.1s + var(--i, 0) * 0.08s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-rise,
+  .cs-rise-card {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

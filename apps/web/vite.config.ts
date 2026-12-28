@@ -51,6 +51,26 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    rollupOptions: {
+      output: {
+        /**
+         * Splits only the libraries the *first* page needs, so their hashes survive app deploys.
+         *
+         * The first attempt also split MUI into a vendor chunk, and initial JavaScript went *up* 49% — from 118.5
+         * to 176.3 kB gzipped. A manualChunks rule wins over Rollup's own analysis: it collected every MUI module
+         * used anywhere, including components only reachable from lazy routes, into one chunk that the entry then
+         * had to load. Route splitting still worked; the libraries it relies on were hoisted out from under it.
+         *
+         * React, React DOM and the scheduler are different: they are in the eager graph regardless, and they do not
+         * change when a page changes. Those are the ones worth isolating.
+         */
+        manualChunks(id) {
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+          if (/node_modules\/@tanstack\/react-query\//.test(id)) return "vendor-query";
+          return undefined;
+        },
+      },
+    },
     sourcemap: false,
     // Vite injects a modulepreload polyfill for browsers that lack it. Every browser this app supports (and every
     // browser that can run a passkey flow) has had modulepreload for years, so the polyfill is pure weight.
