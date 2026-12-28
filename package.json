@@ -25,7 +25,8 @@
     "smoke": "node scripts/smoke.mjs",
     "audit:sql": "python3 scripts/sql-audit.py",
     "backup": "node scripts/backup.mjs export",
-    "backup:verify": "node scripts/backup.mjs verify"
+    "backup:verify": "node scripts/backup.mjs verify",
+    "e2e": "node scripts/e2e/run.mjs"
   },
   "engines": {
     "node": ">=20"
