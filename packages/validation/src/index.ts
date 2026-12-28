@@ -84,6 +84,16 @@ export const createPostSchema = z.object({
   title: z.string().max(200).nullable().optional(),
   body: z.string().min(1).max(20000),
   visibility: z.enum(["public", "members_only"]).default("public"),
+  /** Already-uploaded media, in display order. Ownership is verified server-side, never trusted from here. */
+  mediaIds: z.array(idSchema).max(4).default([]),
+});
+
+/** Editing: the same fields someone might fix a typo in, minus the ones that would rewrite history. */
+export const updatePostSchema = z.object({
+  title: z.string().max(200).nullable().optional(),
+  body: z.string().min(1).max(20000).optional(),
+  visibility: z.enum(["public", "members_only"]).optional(),
+  mediaIds: z.array(idSchema).max(4).optional(),
 });
 
 export const createCommentSchema = z.object({

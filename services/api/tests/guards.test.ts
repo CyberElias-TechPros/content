@@ -15,6 +15,7 @@ import {
 } from "../src/lib/security";
 import { clearFlagCache, isEnabled, listFlags, requireFlag } from "../src/lib/flags";
 import { ApiError } from "../src/lib/errors";
+import { escapeLike } from "../src/modules/search/routes";
 import type { Env } from "../src/lib/response";
 
 const baseEnv = (overrides: Partial<Env> = {}): Env =>
@@ -176,5 +177,23 @@ describe("feature flags", () => {
     const flags = await listFlags(flagEnv(1));
     expect(flags.map((f) => f.key)).toContain("registration_open");
     expect(flags.every((f) => typeof f.enabled === "boolean")).toBe(true);
+  });
+});
+
+describe("search input handling", () => {
+  it("treats LIKE wildcards as literal characters", () => {
+    // Without this, a member typing "%" would match the entire database and reasonably call it a leak.
+    expect(escapeLike("100%")).toBe("100\\%");
+    expect(escapeLike("a_b")).toBe("a\\_b");
+    expect(escapeLike("50% off_now")).toBe("50\\% off\\_now");
+  });
+
+  it("leaves ordinary text untouched", () => {
+    expect(escapeLike("how do passkeys work")).toBe("how do passkeys work");
+  });
+
+  it("escapes the escape character itself", () => {
+    // A bare backslash would otherwise escape the following wildcard rather than being searched for.
+    expect(escapeLike("c:\\path")).toBe("c:\\\\path");
   });
 });

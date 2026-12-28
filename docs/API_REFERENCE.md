@@ -384,6 +384,52 @@ handler reads them: **64 KB** for JSON, **6 MB** on upload routes, via `Content-
 
 ---
 
+## 16d. Posts: editing, deletion and attachments
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `PATCH` | `/posts/:id` | author or community moderator | `{ title?, body?, visibility?, mediaIds? }`. Sets `edited_at`, writes `post.edit` to the audit log |
+| `DELETE` | `/posts/:id` | author or community moderator | Soft delete → `status = 'removed'`. Idempotent (200 on a second call) |
+
+**Attachments.** `POST /posts` accepts `mediaIds: string[]` (max 4, display order). Every id is verified to
+belong to the caller and to be live — a post cannot attach someone else's upload, and a deleted upload cannot
+resurrect through a stored post. Reads return both `media_ids` (raw) and `media` (resolved):
+
+```json
+"media": [{ "id": "…", "url": "/api/v1/media/…", "contentType": "image/png",
+            "byteSize": 1234, "width": null, "height": null }]
+```
+
+Resolution is **one query per page**, not one per post: a 20-post feed must not cost 20 reads against a
+5M/day budget. Deleted objects are filtered at read time rather than trusted from the stored array.
+
+**Deletion and XP.** Deleting does **not** refund XP. Otherwise publishing and deleting would be a farming
+loop. The row survives as `removed` so comment replies, audit entries and the ledger stay consistent, and the
+community's `post_count` is decremented but never below zero.
+
+**Rejecting vs deleting.** A moderator rejecting a *pending* post also writes `removed`, with
+`after_state.reason` recorded in the audit log — see §16b.
+
+---
+
+## 16e. Search
+
+`GET /search?q=<term>&limit=5` — public (no auth), across posts, communities, courses and resources.
+
+| Property | Behaviour |
+|---|---|
+| Minimum length | 2 characters, else `400` |
+| Maximum length | **48 characters**, else `400`. D1 enforces SQLite's 50-character `LIKE` pattern limit and we wrap the term in two `%` — measured, not assumed |
+| Matching | Substring, case-insensitive. The response sets `method: "substring"` so no caller mistakes it for relevance ranking |
+| Escaping | `%`, `_` and `\` are escaped, so typing `100%` searches for "100%" rather than matching everything |
+| Privacy | Only `published` posts in `public`, `approved` communities; private groups are excluded **by name and description too**, since their existence is itself private |
+| Empty result | `200` with `total: 0`, not a 404 |
+
+FTS5 (trigger-maintained index, `MATCH`, `bm25()` relevance) is the documented next step; an unranked correct
+search was shipped first because a correct answer beats a broken ranking.
+
+---
+
 ## 17. Not built yet
 
 Route modules that exist as empty directories, plus known gaps. Nothing here has a stub endpoint that lies

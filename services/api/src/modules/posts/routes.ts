@@ -1,8 +1,8 @@
 import { Router } from "../../lib/router";
-import { ok } from "../../lib/response";
+import { ok, type Ctx } from "../../lib/response";
 import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validate";
-import { createCommentSchema, createPostSchema } from "@createsphere/validation";
+import { createCommentSchema, createPostSchema, updatePostSchema } from "@createsphere/validation";
 import { requireCommunityAccess, requireUser } from "../../middleware/permissions";
 import { batch, decodeCursor, encodeCursor, execute, parseJson, queryAll, queryOne } from "../../lib/db";
 import { dateOnlyInTimezone, nowIso, uuid } from "../../lib/crypto";
@@ -13,7 +13,7 @@ export const postRoutes = new Router();
 
 const POST_COLUMNS = `p.id, p.author_id, p.community_id, p.post_type, p.title, p.body, p.link_url,
   p.media_ids, p.visibility, p.status, p.comment_count, p.reaction_count, p.bookmark_count,
-  p.is_answered, p.pinned_at, p.created_at, p.updated_at`;
+  p.is_answered, p.pinned_at, p.edited_at, p.removed_reason, p.created_at, p.updated_at`;
 
 postRoutes.get("/feed", async (ctx) => {
   const cursor = decodeCursor(ctx.url.searchParams.get("cursor") ?? undefined);
@@ -72,11 +72,67 @@ postRoutes.get("/feed", async (ctx) => {
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
   const last = page[page.length - 1];
-  return ok(ctx, page.map(decorate), { hasMore, nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : undefined });
+  const mediaIndex = await resolveMedia(ctx.env, page.flatMap((r) => parseJson<string[]>(r.media_ids, [])));
+  return ok(ctx, page.map((r) => withMedia(r, mediaIndex)),
+    { hasMore, nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : undefined });
 }, false);
+
+interface MediaRef { id: string; url: string; contentType: string; byteSize: number; width: number | null; height: number | null }
+
+/**
+ * Resolves media ids to something a client can render, in one query per page.
+ *
+ * Two deliberate choices:
+ *  - **One query for the whole page, not one per post.** A 20-post feed must not become 20 reads against a
+ *    5M/day budget.
+ *  - **Only live objects.** A deleted image must not resurrect through a stale post row, so `deleted_at` is
+ *    filtered here rather than trusted from the stored JSON array.
+ */
+async function resolveMedia(env: Ctx["env"], ids: string[]): Promise<Map<string, MediaRef>> {
+  const unique = [...new Set(ids)].filter(Boolean);
+  if (unique.length === 0) return new Map();
+  const placeholders = unique.map(() => "?").join(",");
+  const rows = await queryAll<{
+    id: string; content_type: string; byte_size: number; width: number | null; height: number | null;
+  }>(env,
+    `SELECT id, content_type, byte_size, width, height FROM media_objects
+      WHERE id IN (${placeholders}) AND deleted_at IS NULL`, unique);
+  return new Map(rows.map((r) => [r.id, {
+    id: r.id, url: `/api/v1/media/${r.id}`, contentType: r.content_type,
+    byteSize: r.byte_size, width: r.width, height: r.height,
+  }]));
+}
 
 function decorate(row: Record<string, unknown>) {
   return { ...row, media_ids: parseJson<string[]>(row.media_ids, []) };
+}
+
+/** decorates a row and attaches resolved media objects, keeping `media_ids` for compatibility. */
+function withMedia(row: Record<string, unknown>, index: Map<string, MediaRef>) {
+  const base = decorate(row);
+  return { ...base, media: base.media_ids.map((id) => index.get(id)).filter(Boolean) };
+}
+
+/**
+ * Verifies that every id belongs to this member and is still live.
+ *
+ * This is the whole point of not trusting the client: without it, anyone could attach — and therefore publish
+ * a link to — another member's private uploads.
+ */
+async function assertOwnedMedia(env: Ctx["env"], userId: string, ids: string[]): Promise<string[]> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return [];
+  const placeholders = unique.map(() => "?").join(",");
+  const rows = await queryAll<{ id: string }>(env,
+    `SELECT id FROM media_objects WHERE id IN (${placeholders}) AND owner_id = ? AND deleted_at IS NULL`,
+    [...unique, userId]);
+  const found = new Set(rows.map((r) => r.id));
+  const missing = unique.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    // Deliberately does not say whether the id exists and belongs to someone else — only that it is not usable.
+    throw ApiError.validation("One or more attachments are missing or not yours. Upload them again.");
+  }
+  return unique;
 }
 
 postRoutes.post("/posts", async (ctx) => {
@@ -101,14 +157,16 @@ postRoutes.post("/posts", async (ctx) => {
     throw ApiError.forbidden("Only community moderators can post announcements");
   }
 
+  const mediaIds = await assertOwnedMedia(ctx.env, user.id, input.mediaIds ?? []);
+
   const id = uuid();
   const now = nowIso();
   await batch(ctx.env, [
     {
-      sql: `INSERT INTO posts (id, author_id, community_id, post_type, title, body, link_url, visibility, status, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO posts (id, author_id, community_id, post_type, title, body, link_url, media_ids, visibility, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       params: [id, user.id, input.communityId, input.postType, input.title ?? null, input.body, null,
-        input.visibility, status, now, now],
+        JSON.stringify(mediaIds), input.visibility, status, now, now],
     },
     ...(status === "published"
       ? [{ sql: `UPDATE communities SET post_count = post_count + 1, updated_at = ? WHERE id = ?`, params: [now, input.communityId] }]
@@ -157,8 +215,108 @@ postRoutes.get("/posts/:id", async (ctx) => {
       WHERE cm.post_id = ? AND cm.status = 'published'
       ORDER BY cm.is_accepted DESC, cm.created_at ASC LIMIT 200`, [ctx.params.id]);
 
-  return ok(ctx, { ...decorate(post), comments });
+  const mediaIndex = await resolveMedia(ctx.env, parseJson<string[]>(post.media_ids, []));
+  return ok(ctx, { ...withMedia(post, mediaIndex), comments });
 }, false);
+
+/**
+ * Edit your own post. Community moderators may also edit (to remove a link or a slur) but the audit log records
+ * who did it, so "edited by a moderator" is never mistaken for the author's own words.
+ *
+ * `postType` and `communityId` are not editable: changing either would move a post between feeds after people
+ * have already replied to it in the old one.
+ */
+postRoutes.patch("/posts/:id", async (ctx) => {
+  const user = requireUser(ctx);
+  await enforceRateLimit(ctx, "post", user.id);
+  const input = await parseBody(ctx.req, updatePostSchema);
+
+  const post = await queryOne<{ id: string; author_id: string; community_id: string; status: string }>(ctx.env,
+    `SELECT id, author_id, community_id, status FROM posts WHERE id = ?`, [ctx.params.id]);
+  if (!post) throw ApiError.notFound("Post not found");
+  if (post.status === "removed") throw new ApiError("CONFLICT", "This post has been removed and cannot be edited");
+
+  const actor = user.role === "admin" ? "admin" : await communityRole(ctx, post.community_id, user.id);
+  const isAuthor = post.author_id === user.id;
+  const canModerate = actor === "owner" || actor === "admin" || actor === "moderator";
+  if (!isAuthor && !canModerate) throw ApiError.forbidden("You can only edit your own posts");
+
+  const mediaIds = input.mediaIds ? await assertOwnedMedia(ctx.env, user.id, input.mediaIds) : undefined;
+
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (input.body !== undefined) { sets.push("body = ?"); params.push(input.body); }
+  if (input.title !== undefined) { sets.push("title = ?"); params.push(input.title); }
+  if (input.visibility !== undefined) { sets.push("visibility = ?"); params.push(input.visibility); }
+  if (mediaIds !== undefined) { sets.push("media_ids = ?"); params.push(JSON.stringify(mediaIds)); }
+  if (sets.length === 0) throw ApiError.validation("Nothing to update");
+
+  const now = nowIso();
+  sets.push("updated_at = ?", "edited_at = ?");
+  params.push(now, now);
+
+  await batch(ctx.env, [
+    { sql: `UPDATE posts SET ${sets.join(", ")} WHERE id = ?`, params: [...params, post.id] },
+    {
+      sql: `INSERT INTO audit_logs (id, actor_id, actor_role, action, entity_type, entity_id, after_state, request_id, created_at)
+            VALUES (?, ?, ?, 'post.edit', 'post', ?, ?, ?, ?)`,
+      params: [uuid(), user.id, user.role, post.id,
+        JSON.stringify({ byAuthor: isAuthor, fields: Object.keys(input) }), ctx.requestId, now],
+    },
+  ]);
+
+  const fresh = await queryOne<Record<string, unknown>>(ctx.env,
+    `SELECT ${POST_COLUMNS} FROM posts p WHERE p.id = ?`, [post.id]);
+  const mediaIndex = await resolveMedia(ctx.env, parseJson<string[]>(fresh?.media_ids, []));
+  return ok(ctx, fresh ? withMedia(fresh, mediaIndex) : { id: post.id });
+});
+
+/**
+ * Delete your own post.
+ *
+ * A soft delete: `status = 'removed'` keeps the row so the audit trail, the comment replies and the XP already
+ * awarded all remain consistent. XP is deliberately **not** refunded — otherwise publishing and deleting would
+ * be a farming loop — and that is stated here because it is the kind of decision someone will later ask about.
+ */
+postRoutes.delete("/posts/:id", async (ctx) => {
+  const user = requireUser(ctx);
+  const post = await queryOne<{ id: string; author_id: string; community_id: string; status: string }>(ctx.env,
+    `SELECT id, author_id, community_id, status FROM posts WHERE id = ?`, [ctx.params.id]);
+  if (!post) throw ApiError.notFound("Post not found");
+
+  const isAuthor = post.author_id === user.id;
+  const role = user.role === "admin" ? "admin" : await communityRole(ctx, post.community_id, user.id);
+  const canModerate = role === "owner" || role === "admin" || role === "moderator";
+  if (!isAuthor && !canModerate) throw ApiError.forbidden("You can only delete your own posts");
+
+  // Deleting twice is not an error worth showing anyone; it is the same end state.
+  if (post.status === "removed") return ok(ctx, { id: post.id, status: "removed" });
+
+  const now = nowIso();
+  const reason = isAuthor ? "deleted_by_author" : `removed_by_${role}`;
+  await batch(ctx.env, [
+    { sql: `UPDATE posts SET status = 'removed', removed_reason = ?, updated_at = ? WHERE id = ?`,
+      params: [reason, now, post.id] },
+    // Keep the community counter honest, but never let it go negative.
+    { sql: `UPDATE communities SET post_count = MAX(post_count - 1, 0), updated_at = ? WHERE id = ?`,
+      params: [now, post.community_id] },
+    {
+      sql: `INSERT INTO audit_logs (id, actor_id, actor_role, action, entity_type, entity_id, after_state, request_id, created_at)
+            VALUES (?, ?, ?, 'post.delete', 'post', ?, ?, ?, ?)`,
+      params: [uuid(), user.id, user.role, post.id, JSON.stringify({ reason }), ctx.requestId, now],
+    },
+  ]);
+
+  return ok(ctx, { id: post.id, status: "removed" });
+});
+
+/** The actor's role in a community, or null. Used only for edit/delete authority on a specific post. */
+async function communityRole(ctx: Ctx, communityId: string, userId: string): Promise<string | null> {
+  const row = await queryOne<{ role: string }>(ctx.env,
+    `SELECT role FROM community_members WHERE community_id = ? AND user_id = ? AND status = 'active'`,
+    [communityId, userId]);
+  return row?.role ?? null;
+}
 
 postRoutes.get("/posts/:id/comments", async (ctx) => {
   const rows = await queryAll(ctx.env,

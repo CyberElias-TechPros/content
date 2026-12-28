@@ -29,6 +29,7 @@ const Resources = lazy(() => import("./pages/Resources"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const Admin = lazy(() => import("./pages/Admin"));
+const Search = lazy(() => import("./pages/Search"));
 
 function Booting() {
   return (
@@ -78,6 +79,7 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/profile/:username" element={<Profile />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/search" element={<Search />} />
         <Route path="/admin" element={<Admin />} />
       </Route>
 

@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   AppBar, Avatar, Badge, Box, BottomNavigation, BottomNavigationAction, Button, Container,
   Divider, Drawer, IconButton, LinearProgress, List, ListItemButton, ListItemIcon, ListItemText,
-  Menu, MenuItem, Stack, Toolbar, Tooltip, Typography, useMediaQuery, useTheme,
+  Menu, MenuItem, Stack, TextField, Toolbar, Tooltip, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import HomeIcon from "@mui/icons-material/Home";
 import GroupsIcon from "@mui/icons-material/Groups";
@@ -12,6 +12,7 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import FolderSpecialIcon from "@mui/icons-material/FolderSpecial";
 import NotificationsIcon from "@mui/icons-material/Notifications";
+import SearchIcon from "@mui/icons-material/Search";
 import PersonIcon from "@mui/icons-material/Person";
 import ShieldIcon from "@mui/icons-material/Shield";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -58,6 +59,26 @@ export default function Shell() {
       <AppBar position="sticky" elevation={0} sx={{ bgcolor: "rgba(255,255,255,0.9)", backdropFilter: "blur(12px)", color: "text.primary", borderBottom: "1px solid #eceef4" }}>
         <Container maxWidth="lg">
           <Toolbar disableGutters sx={{ gap: 1, minHeight: 64 }}>
+            {/* Search is a page, not a dropdown: results need room, and a shared URL (?q=) is worth having. */}
+            {!isMobile && (
+              <TextField
+                size="small"
+                placeholder="Search…"
+                onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === "Enter") {
+                    const value = e.currentTarget.value.trim();
+                    if (value.length >= 2) navigate(`/search?q=${encodeURIComponent(value)}`);
+                  }
+                }}
+                inputProps={{ "aria-label": "Search CreateSphere" }}
+                sx={{ width: 240, mr: 1, "& .MuiOutlinedInput-root": { bgcolor: "action.hover" } }}
+              />
+            )}
+            {isMobile && (
+              <IconButton edge="start" onClick={() => navigate("/search")} aria-label="Search">
+                <SearchIcon />
+              </IconButton>
+            )}
             {isMobile && (
               <IconButton edge="start" onClick={() => setDrawerOpen(true)} aria-label="Open navigation">
                 <MenuIcon />

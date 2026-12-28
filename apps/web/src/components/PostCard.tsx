@@ -7,6 +7,8 @@ import BookmarkIcon from "@mui/icons-material/Bookmark";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useToast } from "../lib/toast";
+import MediaGallery from "./MediaGallery";
+import type { MediaItem } from "@createsphere/types";
 
 export interface FeedPost {
   id: string;
@@ -22,6 +24,7 @@ export interface FeedPost {
   author_username: string;
   author_name: string | null;
   is_answered?: number;
+  media?: MediaItem[];
 }
 
 function timeAgo(iso: string) {
@@ -75,6 +78,9 @@ export default function PostCard({ post, bookmarked = false }: { post: FeedPost;
         <CardActionArea onClick={() => navigate(`/post/${post.id}`)} sx={{ borderRadius: 2 }}>
           {post.title && <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 0.5 }}>{post.title}</Typography>}
           <Typography sx={{ fontSize: 14, color: "text.secondary", whiteSpace: "pre-wrap" }}>{preview}{post.body.length > 240 ? "…" : ""}</Typography>
+          {/* Attachments render inside the card so a photo post is worth looking at in the feed, not only on
+              its detail page. They are lazy: each image is one request against a daily budget. */}
+          <MediaGallery media={post.media} />
         </CardActionArea>
 
         <Stack direction="row" spacing={2} alignItems="center" sx={{ mt: 1.5 }}>

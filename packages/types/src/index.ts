@@ -189,6 +189,21 @@ export interface NotificationItem {
   createdAt: ISODateTime;
 }
 
+/**
+ * A resolved attachment, as the API returns it on a post.
+ *
+ * `url` is a path (`/api/v1/media/:id`), not an absolute origin, so the same payload works behind the dev proxy
+ * and on the deployed domain without rewriting anything client-side.
+ */
+export interface MediaItem {
+  id: ID;
+  url: string;
+  contentType: string;
+  byteSize: number;
+  width: number | null;
+  height: number | null;
+}
+
 /** API envelope (PRD §11) */
 export interface ApiResponse<T> {
   data: T;

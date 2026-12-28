@@ -109,6 +109,9 @@ export function createApiClient({ baseUrl, fetchFn = fetch }: ApiClientOptions) 
     // Content
     feed: (qs = "") => get(`/feed${qs}`),
     createPost: (payload: unknown) => post("/posts", payload),
+    updatePost: (id: string, payload: unknown) => patch(`/posts/${id}`, payload),
+    deletePost: (id: string) => del<void>(`/posts/${id}`),
+    search: (q: string, limit = 5) => get(`/search?q=${encodeURIComponent(q)}&limit=${limit}`),
     getPost: (id: string) => get(`/posts/${id}`),
     listComments: (postId: string, qs = "") => get(`/posts/${postId}/comments${qs}`),
     addComment: (postId: string, payload: unknown) => post(`/posts/${postId}/comments`, payload),

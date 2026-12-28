@@ -28,6 +28,7 @@ import { notificationRoutes } from "./modules/notifications/routes";
 import { moderationRoutes } from "./modules/moderation/routes";
 import { analyticsRoutes } from "./modules/analytics/routes";
 import { adminRoutes } from "./modules/admin/routes";
+import { searchRoutes } from "./modules/search/routes";
 import { assertBodyWithinLimit, PayloadTooLargeError, withSecurityHeaders } from "./lib/security";
 
 export type { Env };
@@ -76,7 +77,8 @@ api
   .absorb(moderationRoutes)
   .absorb(analyticsRoutes)
   .absorb(mediaRoutes)
-  .absorb(adminRoutes);
+  .absorb(adminRoutes)
+  .absorb(searchRoutes);
 
 /**
  * Liveness vs readiness, deliberately split.

@@ -7,16 +7,16 @@ Measured from the repository, not from memory:
 
 | Metric | Count |
 |---|---|
-| API routes | 87 |
+| API routes | 92 |
 | OpenAPI operations | 86 |
 | Web pages | 20 |
 | Migrations | 16 |
 | Tables | 83 |
-| Unit tests | 72 |
-| E2E checks (synthetic auth + real HTTP) | 82 |
+| Unit tests | 75 |
+| E2E checks (synthetic auth + real HTTP) | 128 |
 | Docs | 10 |
 | Unresolved issues | 17 (see §W) |
-| Tracked items | **398** — 160 done · 202 pending · 3 next · 14 partial · 15 blocked on you · 3 decisions · 5 rejected |
+| Tracked items | **406** — 173 done · 194 pending · 2 next · 14 partial · 15 blocked on you · 3 decisions · 5 rejected |
 
 Run `npm run stats` after any big change; it regenerates the numbers above so this table cannot quietly rot.
 Cross-check against the running Worker: `/api/v1/openapi` reports 80 paths / 86 operations, generated from the
@@ -54,17 +54,17 @@ portability audit, CI, or a written verification step. Work that "seems fine" is
 
 ## NOW — the next actions, in order
 
-Done in the last pass: `ErrorBoundary`, a real 404, security headers, the body cap, the flag engine, and the
-pending-post queue end to end. The highest-value unblocked items remaining:
+Done in the last two passes: security headers, body cap, flag engine, pending-post queue, error boundary, real
+404, media attachments end to end, post edit/delete, and search. The highest-value unblocked items remaining:
 
-1. `[>]` **MDI-05.1** Composer file picker → `uploadMedia` → attach to a post (the API is already e2e-verified).
-2. `[ ]` **DSC-01.1** Search box + results page over the existing `q` parameters.
-3. `[ ]` **DSC-02.1** FTS5 virtual tables + triggers + `MATCH` escaping for posts and resources.
-4. `[ ]` **WEB-05.2** Per-page `<title>`, meta description and Open Graph tags for shareable links.
-5. `[ ]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
-6. `[ ]` **DEP-06.1** `scripts/smoke.mjs` — one command that asserts the deployed origin works end to end.
-7. `[ ]` **DOC-02.1** `FREE_SERVICE_CATALOGUE.md` — the register that is still missing.
-8. `[ ]` **WEB-03.1** Accessibility: labels, focus rings, contrast — the app has four `aria-` attributes today.
+1. `[>]` **DSC-02.1** FTS5 virtual tables + triggers + `MATCH` escaping, replacing the substring search.
+2. `[ ]` **WEB-05.2** Per-page `<title>`, meta description and Open Graph tags for shareable links.
+3. `[ ]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
+4. `[ ]` **DEP-06.1** `scripts/smoke.mjs` — one command that asserts the deployed origin works end to end.
+5. `[ ]` **DOC-02.1** `FREE_SERVICE_CATALOGUE.md` — the register that is still missing.
+6. `[ ]` **WEB-03.1** Accessibility: labels, focus rings, contrast, skip link.
+7. `[ ]` **MDI-05.5** EXIF stripping — a phone photo currently keeps its GPS coordinates.
+8. `[ ]` **LEG-01.1** Privacy policy and data export, because a public launch needs both.
 
 **Blocked on you (cannot start without):** domain (§DEP-01), D1 id (§DEP-02), R2 bucket confirm (§DEP-03),
 `SESSION_SECRET` (§DEP-04), Turnstile keys (§TRU-01).
@@ -183,10 +183,11 @@ pending-post queue end to end. The highest-value unblocked items remaining:
 - `[ ]` 02.5 Cache catalogue-style feed responses at the edge where they are not personalised
 
 **COM-03 Posts** — `[~]`
-- `[x]` 03.1 Create, edit, soft delete; author or moderator only
+- `[x]` 03.1 Create; **edit and delete added this pass** (author or community moderator, audited)
 - `[x]` 03.2 Trust-gated `pending_review` for new/low-reputation authors
-- `[ ]` 03.3.a Accept `media_urls` on create/update (validation + ownership check)
-- `[ ]` 03.3.b Reject media ids that do not belong to the author or are soft-deleted
+- `[x]` 03.3.a Accept `mediaIds` on create/update, max 4, in display order
+- `[x]` 03.3.b Reject ids that are not the caller's or are deleted — 400 with no hint about whose they are
+- `[x]` 03.3.c Resolve attachments in one query per page; filter deleted objects at read time
 - `[ ]` 03.4 Mention parsing + notification fan-out (write-budget aware)
 - `[ ]` 03.5 Pin/unpin for moderators
 
@@ -226,9 +227,11 @@ pending-post queue end to end. The highest-value unblocked items remaining:
 
 **MDI-05 Attachments & UI** — `[~]`
 - `[x]` 05.0 API complete and e2e-verified (20 checks)
-- `[ ]` 05.1.a Composer file picker → `uploadMedia` → attach ids → optimistic preview
-- `[ ]` 05.1.b Show upload progress and per-file errors
-- `[ ]` 05.1.c Enforce 5 MB client-side before uploading (fail fast, save requests)
+- `[x]` 05.1.a Composer picker → `uploadMedia` → previews → attach ids on submit
+- `[x]` 05.1.b Per-file error messages; uploads happen before submit so a failure never costs the words
+- `[x]` 05.1.c 5 MB checked client-side first, so an over-limit file costs no request
+- `[x]` 05.1.d Removing an attachment deletes the orphan rather than leaving it against the allowance
+- `[x]` 05.1.e Gallery renders in feed cards and on the post page, lazy-loaded with a fixed aspect box
 - `[ ]` 05.2 Avatar upload in profile settings
 - `[ ]` 05.3 Community banner/icon upload
 - `[ ]` 05.4 `GET /media/me/usage` surfaced in profile ("x of 100 MB used")
@@ -315,16 +318,17 @@ pending-post queue end to end. The highest-value unblocked items remaining:
 
 # §J — Discovery & search
 
-**DSC-01 Search UI** — `[ ]`
-- `[ ]` 01.1 Search box in the header, debounced
-- `[ ]` 01.2 Results page with tabs: posts, communities, resources, courses
-- `[ ]` 01.3 Empty and no-results states that suggest alternatives
+**DSC-01 Search UI** — `[x]`
+- `[x]` 01.1 `GET /search` across four content types, public, with LIKE escaping and a measured length bound
+- `[x]` 01.2 Search page with counted tabs; header field on desktop, icon on mobile
+- `[x]` 01.3 Debounced (350 ms) so a word is one request, not nine; shareable `?q=` URL
+- `[x]` 01.4 Private groups excluded by name **and** description, proven by an e2e against a real Worker
 
 **DSC-02 FTS5** — `[ ]`
 - `[ ]` 02.1 `CREATE VIRTUAL TABLE ... USING fts5` for posts and resources
 - `[ ]` 02.2 Insert/update/delete triggers — **without triggers the index silently goes stale**
 - `[ ]` 02.3 Escape user input before `MATCH` (FTS5 syntax errors are a 500)
-- `[ ]` 02.4 Ranked results with `bm25()`, snippet highlighting
+- `[ ]` 02.4 Ranked results with `bm25()`, snippet highlighting — replaces the 48-character substring search
 
 **DSC-03** — `[ ]`
 - `[ ]` 03.1 Trending tags computed on a schedule, not per request

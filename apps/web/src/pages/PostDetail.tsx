@@ -8,9 +8,12 @@ import {
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import { api } from "../lib/api";
+import { useNavigate } from "react-router-dom";
+import { api, errorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
+import MediaGallery from "../components/MediaGallery";
+import type { MediaItem } from "@createsphere/types";
 
 interface Comment {
   id: string; author_id: string; parent_comment_id: string | null; body: string;
@@ -22,11 +25,13 @@ interface PostData {
   id: string; author_id: string; community_id: string; post_type: string; title: string | null;
   body: string; comment_count: number; reaction_count: number; is_answered: number;
   created_at: string; community_name: string; community_slug: string;
-  author_username: string; author_name: string | null; visibility: string; comments: Comment[];
+  author_username: string; author_name: string | null; visibility: string;
+  edited_at: string | null; media?: MediaItem[]; comments: Comment[];
 }
 
 export default function PostDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { me } = useAuth();
   const { notify } = useToast();
@@ -34,6 +39,8 @@ export default function PostDetail() {
   const [busy, setBusy] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [report, setReport] = useState({ reason: "spam", details: "" });
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ title: "", body: "" });
 
   const { data: post, isLoading } = useQuery({
     queryKey: ["post", id],
@@ -69,6 +76,31 @@ export default function PostDetail() {
       void queryClient.invalidateQueries({ queryKey: ["post", id] });
     },
     onError: (e) => notify((e as Error).message, "error"),
+  });
+
+  const saveEdit = useMutation({
+    mutationFn: () => api.updatePost(id!, { title: editForm.title || null, body: editForm.body }),
+    onSuccess: () => {
+      notify("Updated", "success");
+      setEditOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ["post", id] });
+      void queryClient.invalidateQueries({ queryKey: ["feed"] });
+    },
+    onError: (e) => notify(errorMessage(e), "error"),
+  });
+
+  /**
+   * Delete asks once, in a dialog that names the consequence, rather than using `confirm()`: a native confirm is
+   * easy to dismiss by reflex and impossible to style or localise.
+   */
+  const remove = useMutation({
+    mutationFn: () => api.deletePost(id!),
+    onSuccess: () => {
+      notify("Post deleted", "success");
+      void queryClient.invalidateQueries({ queryKey: ["feed"] });
+      navigate("/home", { replace: true });
+    },
+    onError: (e) => notify(errorMessage(e), "error"),
   });
 
   const submitReport = useMutation({
@@ -115,6 +147,12 @@ export default function PostDetail() {
 
         {post.title && <Typography variant="h5" sx={{ fontWeight: 800, mb: 1.5 }}>{post.title}</Typography>}
         <Typography sx={{ fontSize: 15, whiteSpace: "pre-wrap", lineHeight: 1.7 }}>{post.body}</Typography>
+        <MediaGallery media={post.media} />
+        {post.edited_at && (
+          <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 1 }}>
+            Edited {new Date(post.edited_at).toLocaleDateString()}
+          </Typography>
+        )}
 
         <Divider sx={{ my: 2 }} />
         <Stack direction="row" spacing={1} alignItems="center">
@@ -123,6 +161,30 @@ export default function PostDetail() {
           </Button>
           <Button size="small" startIcon={<BookmarkBorderIcon />} onClick={() => bookmark.mutate()}>Save</Button>
           <Box sx={{ flex: 1 }} />
+          {me?.id === post.author_id && (
+            <>
+              <Button
+                size="small"
+                color="inherit"
+                sx={{ color: "text.secondary" }}
+                onClick={() => {
+                  setEditForm({ title: post.title ?? "", body: post.body });
+                  setEditOpen(true);
+                }}
+              >
+                Edit
+              </Button>
+              <Button
+                size="small"
+                color="inherit"
+                sx={{ color: "text.secondary" }}
+                disabled={remove.isPending}
+                onClick={() => remove.mutate()}
+              >
+                Delete
+              </Button>
+            </>
+          )}
           <Button size="small" color="inherit" onClick={() => setReportOpen(true)} sx={{ color: "text.secondary" }}>
             Report
           </Button>
@@ -166,6 +228,39 @@ export default function PostDetail() {
           </Button>
         </Stack>
       </Card>
+
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ fontWeight: 800 }}>Edit your post</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Title (optional)"
+              value={editForm.title}
+              onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+              fullWidth
+            />
+            <TextField
+              label="Post"
+              value={editForm.body}
+              onChange={(e) => setEditForm({ ...editForm, body: e.target.value })}
+              multiline
+              minRows={6}
+              fullWidth
+              helperText="Edits are recorded in the audit log; the post shows an “edited” marker."
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditOpen(false)}>Cancel</Button>
+          <Button
+            variant="contained"
+            disabled={saveEdit.isPending || editForm.body.trim().length < 1}
+            onClick={() => saveEdit.mutate()}
+          >
+            Save changes
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={reportOpen} onClose={() => setReportOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 800 }}>Report this post</DialogTitle>

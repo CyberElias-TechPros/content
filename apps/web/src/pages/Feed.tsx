@@ -2,15 +2,17 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Avatar, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  Grid, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Typography,
+  Grid, IconButton, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { motion } from "framer-motion";
-import { api } from "../lib/api";
+import { api, errorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import PostCard, { type FeedPost } from "../components/PostCard";
 import PageHeader from "../components/PageHeader";
+import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
+import CloseIcon from "@mui/icons-material/Close";
 import { levelForXp } from "@createsphere/shared-config";
 
 interface CommunityOption { id: string; name: string; slug: string }
@@ -22,6 +24,9 @@ export default function Feed() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ communityId: "", postType: "text", title: "", body: "" });
+  // Attachments are uploaded before the post exists, so a failed upload never costs the member their words.
+  const [attachments, setAttachments] = useState<{ id: string; url: string; name: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   const { data: posts, isLoading } = useQuery({
     queryKey: ["feed", scope],
@@ -45,6 +50,50 @@ export default function Feed() {
 
   const level = levelForXp(me?.total_xp ?? 0);
 
+  const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+  /**
+   * Uploads immediately on selection rather than on submit.
+   *
+   * Two reasons: the member sees the real image before publishing, and a 5 MB upload does not happen inside the
+   * same click as "Post" (which would make a slow connection feel like a broken button). The size is checked
+   * here first, so an over-limit file costs no request at all.
+   */
+  async function handleFiles(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const room = 4 - attachments.length;
+    const chosen = Array.from(files).slice(0, room);
+    if (Array.from(files).length > room) notify("Up to 4 attachments per post", "error");
+
+    setUploading(true);
+    try {
+      for (const file of chosen) {
+        if (file.size > MAX_UPLOAD_BYTES) {
+          notify(`${file.name} is larger than 5 MB`, "error");
+          continue;
+        }
+        try {
+          const res = (await api.uploadMedia(file, { purpose: "post", fileName: file.name })) as { id: string; url: string };
+          setAttachments((prev) => [...prev, { id: res.id, url: res.url, name: file.name }]);
+        } catch (err) {
+          notify(`${file.name}: ${errorMessage(err)}`, "error");
+        }
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  /** Removing before posting also deletes the orphan, so it does not sit against the member's 100 MB. */
+  async function removeAttachment(id: string) {
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
+    try {
+      await api.deleteMedia(id);
+    } catch {
+      // The post is unaffected either way; an orphan costs the member a little quota, not their content.
+    }
+  }
+
   async function submitPost() {
     if (!form.communityId) { notify("Choose a community first", "error"); return; }
     if (form.body.trim().length < 1) { notify("Write something first", "error"); return; }
@@ -56,10 +105,12 @@ export default function Feed() {
         title: form.title || null,
         body: form.body,
         visibility: "public",
+        mediaIds: attachments.map((a) => a.id),
       })) as { status: string; reward?: { xp: number } };
       notify(res.status === "pending_review" ? "Submitted for community review" : "Posted", "success", res.reward?.xp);
       setComposerOpen(false);
       setForm({ communityId: form.communityId, postType: "text", title: "", body: "" });
+      setAttachments([]);
     } catch (err) {
       notify((err as Error).message, "error");
     } finally {
@@ -173,6 +224,48 @@ export default function Feed() {
             </TextField>
             <TextField label="Title (optional)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} fullWidth />
             <TextField label="What's on your mind?" multiline minRows={5} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} fullWidth />
+
+            {attachments.length > 0 && (
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {attachments.map((a) => (
+                  <Box key={a.id} sx={{ position: "relative", width: 84, height: 84, borderRadius: 1.5, overflow: "hidden", bgcolor: "action.hover" }}>
+                    <Box
+                      component="img"
+                      src={a.url}
+                      alt={a.name}
+                      sx={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                    <IconButton
+                      size="small"
+                      aria-label={`Remove ${a.name}`}
+                      onClick={() => void removeAttachment(a.id)}
+                      sx={{ position: "absolute", top: 2, right: 2, bgcolor: "rgba(0,0,0,0.6)", color: "#fff", "&:hover": { bgcolor: "rgba(0,0,0,0.8)" } }}
+                    >
+                      <CloseIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                ))}
+              </Stack>
+            )}
+
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Button component="label" size="small" startIcon={<AddPhotoAlternateIcon />} disabled={uploading || attachments.length >= 4}>
+                {uploading ? "Uploading…" : "Add photos"}
+                <input
+                  type="file"
+                  hidden
+                  multiple
+                  accept="image/jpeg,image/png,image/gif,image/webp,image/avif,application/pdf"
+                  onChange={(e) => {
+                    void handleFiles(e.target.files);
+                    e.target.value = ""; // so choosing the same file twice still fires
+                  }}
+                />
+              </Button>
+              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                Up to 4 · 5 MB each · JPEG, PNG, GIF, WebP, AVIF, PDF
+              </Typography>
+            </Stack>
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
