@@ -7,16 +7,16 @@ Measured from the repository, not from memory:
 
 | Metric | Count |
 |---|---|
-| API routes | 92 |
+| API routes | 90 |
 | OpenAPI operations | 86 |
 | Web pages | 20 |
 | Migrations | 17 |
 | Tables | 83 |
 | Unit tests | 75 |
 | E2E checks (synthetic auth + real HTTP) | 132 |
-| Docs | 10 |
+| Docs | 11 |
 | Unresolved issues | 17 (see §W) |
-| Tracked items | **412** — 181 done · 194 pending · 1 next · 16 partial · 15 blocked on you · 3 decisions · 5 rejected |
+| Tracked items | **412** — 183 done · 192 pending · 1 next · 16 partial · 15 blocked on you · 3 decisions · 5 rejected |
 
 Run `npm run stats` after any big change; it regenerates the numbers above so this table cannot quietly rot.
 Cross-check against the running Worker: `/api/v1/openapi` reports 80 paths / 86 operations, generated from the
@@ -54,17 +54,17 @@ portability audit, CI, or a written verification step. Work that "seems fine" is
 
 ## NOW — the next actions, in order
 
-Latest pass: FTS5 search with proven triggers, per-page metadata, and the accessibility floor (skip link,
-landmarks, route announcements). Remaining highest-value unblocked items:
+Latest pass: FTS5 search with proven triggers, per-page metadata, the accessibility floor, a deploy smoke script
+(`npm run smoke`) and the free-service catalogue. Remaining highest-value unblocked items:
 
 1. `[>]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
-2. `[ ]` **DEP-06.1** `scripts/smoke.mjs` — one command that asserts the deployed origin works end to end.
-3. `[ ]` **DOC-02.1** `FREE_SERVICE_CATALOGUE.md` — the register that is still missing.
-4. `[ ]` **MDI-05.5** EXIF stripping — a phone photo currently keeps its GPS coordinates.
-5. `[ ]` **LEG-01.1** Privacy policy and `GET /users/me/export`, because a public launch needs both.
-6. `[ ]` **WEB-03.1** Form labels and error association across the app.
-7. `[ ]` **DSC-02.5** Extend the FTS index to resources, courses and communities.
-8. `[ ]` **MOD-04.3** Badge the pending-review count in admin navigation.
+2. `[ ]` **MDI-05.5** EXIF stripping — a phone photo currently keeps its GPS coordinates.
+3. `[ ]` **LEG-01.1** Privacy policy and `GET /users/me/export`, because a public launch needs both.
+4. `[ ]` **WEB-03.1** Form labels and error association across the app.
+5. `[ ]` **DSC-02.5** Extend the FTS index to resources, courses and communities.
+6. `[ ]` **MOD-04.3** Badge the pending-review count in admin navigation.
+7. `[ ]` **DEP-07.1** `scripts/backup.mjs` plus a restore drill — untested backups are not backups.
+8. `[ ]` **FND-02.3** Playwright, so browser behaviour stops being the untested layer.
 
 **Blocked on you (cannot start without):** domain (§DEP-01), D1 id (§DEP-02), R2 bucket confirm (§DEP-03),
 `SESSION_SECRET` (§DEP-04), Turnstile keys (§TRU-01).
