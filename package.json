@@ -27,7 +27,8 @@
     "backup": "node scripts/backup.mjs export",
     "backup:verify": "node scripts/backup.mjs verify",
     "e2e": "node scripts/e2e/run.mjs",
-    "audit:a11y": "python3 scripts/a11y-audit.py"
+    "audit:a11y": "python3 scripts/a11y-audit.py",
+    "preflight": "node scripts/preflight.mjs"
   },
   "engines": {
     "node": ">=20"

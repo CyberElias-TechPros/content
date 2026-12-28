@@ -66,7 +66,7 @@ the UI (or vice versa) · **Missing** = not implemented · **Blocked** = waiting
 | 20 | **Bot protection (Turnstile)** | **Missing** | Missing | ⚠️ **Security** | Signup is IP-rate-limited only. Free, unlimited, needs keys from you |
 | 21 | **Cron jobs** | **Missing** | — | No | Missions currently seeded with fixed windows; daily generation is a Phase 2 item |
 | 22 | **Browser E2E (Playwright)** | — | — | No | Our flows are verified by synthetic authenticators + real HTTP instead |
-| 23 | **Deployment** | — | — | 🚫 **Blocked** | `wrangler.toml` still has placeholder DB ids; needs your account (§4.2) |
+| 23 | **Deployment** | — | — | 🚫 **Blocked** | `npm run preflight -- production` names all three blockers precisely; they are yours to unblock (§4.2) |
 | 24 | **Monetisation** | Schema only, flags off | — | No (by design) | `billing` + `marketplace` are empty modules; Phase 6 |
 
 **Nothing in the repo is fake.** A scan for `TODO`/`FIXME`/`mock`/`lorem` found zero hits (only legitimate
@@ -160,6 +160,14 @@ Each gate is a decision point, not a date. If a gate fails, the next one does no
 
 | Gate | Content | Exit criteria |
 |---|---|---|
+**Deploy preflight.** `npm run preflight -- production` reads `wrangler.toml` and refuses a deploy that would
+fail or misbehave, without needing credentials: a placeholder `database_id` (Wrangler accepts a plausible string
+and the Worker then errors at the first query), a `CORS_ORIGIN` still pointing at an example domain (the deployed
+site would be blocked by its own API), and a `WEBAUTHN_RP_ID` that is not the origin's host or a parent domain
+(every passkey would fail with an opaque `SecurityError`). It also prints the two secrets that must be set. Today
+it reports exactly three blockers, all of them things only you can do. CI runs it in `--report` mode so the
+configuration cannot rot silently.
+
 | **G0 — Deploy** | Domain, D1/R2 ids, secrets, migrations to prod, CI green | Live URL; `/health` ok; `/openapi` loads; a real signup works on the deployed origin |
 | **G1 — Harden** | Turnstile, Sentry, UptimeRobot + Healthchecks, backups, security pass, a11y pass, empty/loading/error states | No endpoint reachable without the auth it needs; a restore from backup succeeds into a scratch DB |
 | **G2 — Close the loop** | Media UI, search UI, moderation queue, missions Cron, onboarding recommendations | A stranger completes the §1 journey unaided, on a real device, twice on different days |

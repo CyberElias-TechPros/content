@@ -382,6 +382,8 @@ an accessibility gate, and a moderation badge with a failing test fixed twice be
 - `[x]` 04.2 Approve / reject, audited; reject keeps the text for an appeal
 - `[x]` 04.3 `GET /admin/queue` + a live badge in the account menu; proven by `e2e-admin-queue.mjs`
 - `[x]` 04.3b Reports the oldest wait, not only the count — the longest wait is the member about to leave
+- `[x]` 04.4 The author is told the outcome, with the moderator's reason; the rejection link goes to the community,
+  because a removed post 404s for its own author. Proved in `e2e-admin-queue.mjs`, including the 404.
 - `[ ]` 04.4 Notify the author when their post is published or rejected
 
 ---

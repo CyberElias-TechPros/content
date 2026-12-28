@@ -15,10 +15,9 @@ import { Router } from "../../lib/router";
 import { ok } from "../../lib/response";
 import { ApiError } from "../../lib/errors";
 import { requireAdmin } from "../../middleware/permissions";
-import { execute, queryAll, queryOne } from "../../lib/db";
-import { nowIso } from "../../lib/crypto";
+import { dbStats, execute, queryAll, queryOne } from "../../lib/db";
+import { nowIso, uuid } from "../../lib/crypto";
 import { clearFlagCache, listFlags, type FlagKey } from "../../lib/flags";
-import { dbStats } from "../../lib/db";
 
 export const adminRoutes = new Router();
 
@@ -178,8 +177,10 @@ adminRoutes.post("/admin/posts/:id/review", async (ctx) => {
   }
   if (reason !== undefined && typeof reason !== "string") throw ApiError.validation("`reason` must be a string");
 
-  const post = await queryOne<{ id: string; author_id: string; status: string; community_id: string }>(ctx.env,
-    `SELECT id, author_id, status, community_id FROM posts WHERE id = ?`, [ctx.params.id]);
+  const post = await queryOne<{ id: string; author_id: string; status: string; community_id: string; community_slug: string; community_name: string }>(ctx.env,
+    `SELECT p.id, p.author_id, p.status, p.community_id, c.slug AS community_slug, c.name AS community_name
+       FROM posts p JOIN communities c ON c.id = p.community_id
+      WHERE p.id = ?`, [ctx.params.id]);
   if (!post) throw ApiError.notFound("Post not found");
   // Reviewing a published post is not a no-op we should silently allow: it would bypass the report flow.
   if (post.status !== "pending_review") {
@@ -203,5 +204,35 @@ adminRoutes.post("/admin/posts/:id/review", async (ctx) => {
     [admin.id, admin.role, post.id,
       JSON.stringify({ from: post.status, to: nextStatus, reason: reason ?? null }), ctx.requestId, now]);
 
-  return ok(ctx, { id: post.id, status: nextStatus });
+  /*
+   * Tell the author what happened.
+   *
+   * Without this, the approval queue's honest failure mode is silence: the member pressed Publish, saw "submitted
+   * for review", and then nothing — ever. Silence reads as rejection, and a first-time poster who is rejected
+   * without being told does not come back to try again.
+   *
+   * The rejection links to the community, not the post, because a removed post 404s for everyone including its
+   * author — sending them to a dead link would be worse than saying nothing. `dedupe_key` makes a re-review of the
+   * same post idempotent.
+   */
+  const approved = decision === "approve";
+  const rejectionReason = typeof reason === "string" && reason.trim().length > 0 ? reason.trim().slice(0, 200) : null;
+  if (post.author_id !== admin.id) {
+    await execute(ctx.env,
+      // INSERT OR IGNORE, not ON CONFLICT(dedupe_key): the uniqueness lives in a *partial* index, and naming a
+      // bare column as the conflict target does not match it.
+      `INSERT OR IGNORE INTO notifications (id, user_id, type, title, body, action_url, actor_id, entity_type, entity_id, dedupe_key, created_at)
+       VALUES (?, ?, 'moderation', ?, ?, ?, ?, 'post', ?, ?, ?)`,
+      [
+        uuid(), post.author_id,
+        approved ? `Your post is live in ${post.community_name}` : `Your post in ${post.community_name} was not published`,
+        approved
+          ? "A moderator approved it. Replies and reactions will start arriving."
+          : rejectionReason ?? "A moderator asked for changes before it can go live. You are welcome to edit and post again.",
+        approved ? `/post/${post.id}` : `/c/${post.community_slug}`,
+        admin.id, post.id, `review:post:${post.id}`, now,
+      ]);
+  }
+
+  return ok(ctx, { id: post.id, status: nextStatus, authorNotified: post.author_id !== admin.id });
 });

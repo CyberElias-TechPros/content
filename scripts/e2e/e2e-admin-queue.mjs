@@ -116,6 +116,42 @@ if (first?.id) {
   const afterReview = await req("GET", "/admin/queue", null, admin);
   check("the count came back down", (afterReview.json?.data?.posts ?? 0) < (pending.json?.data?.length ?? 0) + 1,
     String(afterReview.json?.data?.posts));
+  // The author is told. Silence is the queue's real failure mode: the member pressed Publish and then hears
+  // nothing, which reads as rejection.
+  const memberNotifs = await req("GET", "/notifications", null, member.cookie);
+  const items = memberNotifs.json?.data?.items ?? [];
+  const moderation = items.find((n) => n.type === "moderation");
+  check("the author is notified that their post was reviewed", !!moderation, moderation?.title ?? "none");
+  check("the notification links somewhere that exists after approval", moderation?.action_url === `/post/${first.id}`,
+    String(moderation?.action_url));
+  check("the moderator is not notified about their own action",
+    !(await req("GET", "/notifications", null, admin)).json?.data?.items?.some((n) => n.type === "moderation"),
+    "admin inbox clean");
+
+  // Reviewing the same post twice must not produce a second notification.
+  const again = await req("POST", `/admin/posts/${first.id}/review`, { decision: "approve" }, admin);
+  check("a post can only be reviewed once", again.status === 409, String(again.status));
+
+  // Rejection is the path that can ship a dead link: a removed post 404s for everyone, including its author.
+  const second = await req("POST", "/posts", {
+    communityId, body: `A second post that will be rejected ${stamp}`, postType: "text",
+  }, member.cookie);
+  check("a second moderated post was accepted", second.status === 201, String(second.status));
+  const secondId = second.json?.data?.id ?? second.json?.data?.post?.id;
+  const rejected = await req("POST", `/admin/posts/${secondId}/review`,
+    { decision: "reject", reason: "Please add what you tried first." }, admin);
+  check("a post can be rejected", rejected.status === 200, String(rejected.status));
+
+  const afterReject = (await req("GET", "/notifications", null, member.cookie)).json?.data?.items ?? [];
+  const rejection = afterReject.find((n) => n.title?.includes("was not published"));
+  check("the author is told the post was not published", !!rejection, rejection?.title ?? "none");
+  check("the reason given to the author is the reason the moderator typed",
+    rejection?.body === "Please add what you tried first.", String(rejection?.body));
+  check("the rejection link goes to the community, not the dead post",
+    rejection?.action_url?.startsWith("/c/") && !rejection?.action_url?.includes(secondId), String(rejection?.action_url));
+  const deadPost = await req("GET", `/posts/${secondId}`, null, member.cookie);
+  check("the rejected post really is gone, which is why the link had to change", deadPost.status === 404,
+    String(deadPost.status));
 } else {
   check("pending list returns items to review", false, "no pending post returned");
 }

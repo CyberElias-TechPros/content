@@ -29,6 +29,10 @@ jobs:
       - name: SQL audit (every statement compiles against the migrations)
         run: npm run audit:sql
 
+      # Report-only: the owner's blocked items must not turn CI red, but the configuration must not rot unnoticed.
+      - name: Deploy preflight (report only)
+        run: npm run preflight -- production --report
+
       - name: Accessibility audit (no icon-only button without a name)
         run: npm run audit:a11y
 
