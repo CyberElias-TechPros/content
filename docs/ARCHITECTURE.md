@@ -110,7 +110,12 @@ Health check: `GET /api/v1/health`. Route list: `GET /api/v1/`.
 Honest list — these are planned, not forgotten:
 
 - **No media upload endpoint yet.** R2 binding and `media_assets` table exist; the upload/sign path is Phase 3.
-- **No password reset or email verification flow.** Tables exist; delivery is intentionally deferred (no email provider).
+- **No password reset or email verification flow.** Tables exist; delivery is intentionally deferred. There is
+  no free way to email an arbitrary member: Cloudflare Email Sending on Workers Free refuses non-verified
+  recipients, and third-party senders are a new billing relationship (`ZERO_COST_STACK.md` §5.3). Account
+  recovery is therefore offline codes, not reset links.
+- **No realtime channel yet.** Polling only. Durable Objects are free within 100,000 requests/day
+  (`ZERO_COST_STACK.md` §5.1), so presence and live activity are a build decision, not a budget one.
 - **No account recovery for passkey-only accounts.** This is the sharpest remaining gap — see `AUTH.md` §4.
 - **No scheduled jobs wired.** `job_runs` exists; mission refresh and rate-limit pruning need a Cron Trigger.
 - **Community post approval is partially wired** — `require_post_approval` gates creation, but there is no moderator approval UI for pending posts.

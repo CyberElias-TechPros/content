@@ -43,6 +43,15 @@ The foundation is built and running locally.
 3. ~~No account recovery~~ → **resolved with offline recovery codes** (`AUTH.md` §5). Ten single-use codes per
    batch, hashed at rest, redeemed into a scope-limited session that can only add a passkey or password.
    No email provider, no billing instrument.
+4. **No bot protection.** Signup and code redemption are rate-limited by IP only. Cloudflare Turnstile is free
+   with unlimited volume (`ZERO_COST_STACK.md` §5.1) — wire it on `POST /auth/register`,
+   `/auth/webauthn/signup/options` and `/auth/recovery/redeem` before public signups. Cheap, and the
+   vulnerability is real today.
+5. **No owner alerting.** Nobody finds out about a quota wall until members hit it. Cloudflare Email Sending
+   to a verified destination address is free and uncounted on every plan (§5.1) — a daily quota digest and an
+   error digest close this for $0.
+6. **No error tracking.** Workers Logs only keeps 3 days on Free. Sentry's Developer plan is free and cannot
+   bill overage — 5,000 errors/month, events dropped past the cap (§5.2).
 
 ---
 
@@ -82,11 +91,17 @@ Goal: a real URL, a real database, and no known way to break it.
 6. **CI on GitHub Actions** (free tier): typecheck, unit tests, build, migration dry-run on every push to `main`.
 7. **Error and quota handling** — verify the 503/429 paths render honest messages, not blank screens.
 8. **Baseline observability** — Workers Logs, plus a daily query against D1 writing `daily_metrics`.
-9. **Backup procedure** — nightly `wrangler d1 export` committed to a private repo or R2 (D1 Time Travel is 7 days on Free).
-10. **Security pass** — walk every endpoint and confirm: auth required where it should be, ownership checked,
+   Add Sentry (free Developer plan, 5,000 errors/month, no overage billing) for the API and the web client.
+9. **Owner alerting** — Cron Trigger compares today's usage against the 60% thresholds and emails a verified
+   destination address via Cloudflare Email Sending. Free and uncounted. This is how a quota wall is discovered
+   by the owner instead of by members.
+10. **Bot defence** — Turnstile on register, passkey signup options and recovery redeem. Unlimited challenges,
+   no fee, no Cloudflare DNS requirement.
+11. **Backup procedure** — nightly `wrangler d1 export` committed to a private repo or R2 (D1 Time Travel is 7 days on Free).
+12. **Security pass** — walk every endpoint and confirm: auth required where it should be, ownership checked,
     no IDOR, no mass assignment, rate limits on all writes.
-11. **Accessibility pass** — keyboard navigation, focus states, contrast, form labels, `aria-label` on icon buttons.
-12. **Empty/loading/error states** — every page must have all three. No blank screens anywhere.
+13. **Accessibility pass** — keyboard navigation, focus states, contrast, form labels, `aria-label` on icon buttons.
+14. **Empty/loading/error states** — every page must have all three. No blank screens anywhere.
 
 ### Exit criteria
 
@@ -109,6 +124,10 @@ This is the phase that decides whether CreateSphere is a product or a demo.
 
 ### Tasks
 
+0. **Presence and live activity** — Durable Objects are free within 100,000 requests/day and 13,000 GB-s/day
+   (`ZERO_COST_STACK.md` §5.1). One hibernating object per community gives live "who's online", live post
+   counts and a live leaderboard. For a community product, visible activity is the cheapest retention lever
+   available, and it costs nothing. Polling alternatives burn the Workers request budget instead.
 1. **Onboarding quality** — after interest selection, immediately show 3 recommended communities and 1
    starter course. Measure drop-off at each step.
 2. **First-session wins** — guarantee the first 10 minutes contains one earned XP event and one visible
@@ -293,6 +312,9 @@ default, and every one of them must not degrade the free core.
 4. **Push notifications** — Expo push is free; respect the same preference settings as web.
 5. **Store submission** — Apple Developer ($99/yr) and Google Play ($25 one-off) are **not free**. This is a
    hard conflict with the $0 mandate and needs an explicit owner decision before Phase 8 begins.
+   Expo's free tier covers 15 Android + 15 iOS builds/month with 1,000 OTA MAU and **cannot incur overage**,
+   but its terms restrict it to pre-revenue projects under $1,500/month revenue — so it is a development
+   runway, not a permanent home (`ZERO_COST_STACK.md` §5.3).
 
 ### Exit criteria
 
@@ -316,7 +338,7 @@ default, and every one of them must not degrade the free core.
 | R7 | Single-builder bus factor | High | Documented runbooks, seeded demo data, no undocumented manual steps | Ongoing |
 | R8 | Legal exposure (illegal content, GDPR) | High | Phase 4 policy docs + reporting route before public signups | Phase 4 |
 | R9 | Mobile store fees violate $0 | Medium | Explicit funding decision before Phase 8 | Owner |
-| R10 | AI cost runaway if native AI ships | High | Credit ledger with reserve/consume; `AIProvider` disabled by default | Phase 7 |
+| R10 | ~~AI cost runaway if native AI ships~~ → **contained by the platform** | Low | Workers AI on Workers Free **has no billing path**: 10,000 Neurons/day, and past that requests fail with an error (`ZERO_COST_STACK.md` §6). No card on file means no runaway is possible. Frontier models that require Workers Paid are excluded by name. The credit ledger stays as the product-level spend control | Phase 7 |
 
 ---
 
