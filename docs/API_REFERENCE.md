@@ -326,7 +326,10 @@ about being functional.
 - `src/jobs` — Cron-triggered work (digest emails, streak decay, orphan pruning). Workers Cron Triggers are
   free; nothing is scheduled yet.
 - Media upload has **no endpoint** — R2 is bound but unused. Needed before Creator Studio can accept files.
-- Email verification, password reset by email, and any outbound email: **intentionally absent** (`AUTH.md` §5).
+- Email verification, password reset by email, and any outbound email: **not implemented**. No email provider
+  is connected, and on the Workers Free plan Cloudflare refuses any recipient that is not a verified address in
+  the owner's own account. A free sender does exist (Brevo, 300/day, no card), but it would be a convenience
+  layer above the offline recovery codes, never a replacement — `ZERO_COST_STACK.md` §5.5.
 - Search is SQL `LIKE` + indexes. Fine at current scale, not a search engine.
 - No E2E browser tests; passkey and recovery flows are covered by synthetic-authenticator scripts run against
   the live Worker.

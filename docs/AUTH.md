@@ -91,17 +91,24 @@ prevents re-registering a device that is already on the account.
 
 - **Attestation is not verified** (`attestationType: "none"`). It would restrict which authenticators are
   allowed, adds a trust-list maintenance burden, and provides little for a consumer product.
-- **No account recovery by email.** Recovery needs an email provider, which is out of scope under the
-  mandate. This is the honest gap: a member who loses every passkey *and* has no password cannot recover
-  the account. Sign-up therefore nudges members to add a backup password after onboarding.
+- **No account recovery by email.** Cloudflare cannot email an arbitrary member for free, and the mandate
+  forbids adding a billing instrument. Free senders do exist (Brevo, 300/day, no card —
+  `ZERO_COST_STACK.md` §5.5), so this is now a *deliberate ordering* rather than an impossibility: recovery
+  runs on codes the member holds, and email reset would be added later as convenience *on top of* that, never
+  as the only route in. Sign-up still nudges members to add a backup password after onboarding.
 
 ---
 
 ## 5. Account recovery without email
 
-Email reset links are the normal answer, and they are unavailable here: sending mail at scale requires a
-provider with a billing instrument, which the zero-cost mandate forbids. Firebase was evaluated
-specifically for this and rejected (`ZERO_COST_STACK.md` §4). Recovery therefore works **offline**.
+Email reset links are the normal answer, and they are not available on the hosting plan: Cloudflare's free
+tier refuses mail to any address that is not verified in your own account, and Firebase was evaluated and
+rejected for the same reason (`ZERO_COST_STACK.md` §4.1).
+
+Free senders do exist — Brevo allows 300 emails/day with no card (`ZERO_COST_STACK.md` §5.5) — but a free
+tier is a business decision that can change, and three of them changed in the last four months alone. So
+recovery is built on something no vendor can revoke: **codes the member holds**. Email reset can be layered
+above this later; it must never sit underneath it.
 
 ### Recovery codes
 

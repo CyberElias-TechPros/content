@@ -47,10 +47,16 @@ The foundation is built and running locally.
    with unlimited volume (`ZERO_COST_STACK.md` §5.1) — wire it on `POST /auth/register`,
    `/auth/webauthn/signup/options` and `/auth/recovery/redeem` before public signups. Cheap, and the
    vulnerability is real today.
-5. **No owner alerting.** Nobody finds out about a quota wall until members hit it. Cloudflare Email Sending
+5. **External monitoring.** Self-hosted checks cannot report their own outage. UptimeRobot (50 monitors,
+   5-minute checks, no card) and Healthchecks.io (20 cron checks, BSD-3) are both free and both close a gap
+   that the in-app analytics cannot: knowing the site is down, and knowing a Cron job silently stopped.
+6. **Full-text search.** D1 has SQLite **FTS5** compiled in, so `LIKE`-based search can be replaced with
+   BM25-ranked full-text search for no money and no vendor — a migration plus sync triggers
+   (`ZERO_COST_STACK.md` §6). Do it when post volume makes `LIKE` visibly wrong.
+7. **No owner alerting.** Nobody finds out about a quota wall until members hit it. Cloudflare Email Sending
    to a verified destination address is free and uncounted on every plan (§5.1) — a daily quota digest and an
    error digest close this for $0.
-6. **No error tracking.** Workers Logs only keeps 3 days on Free. Sentry's Developer plan is free and cannot
+8. **No error tracking.** Workers Logs only keeps 3 days on Free. Sentry's Developer plan is free and cannot
    bill overage — 5,000 errors/month, events dropped past the cap (§5.2).
 
 ---

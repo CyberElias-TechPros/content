@@ -157,7 +157,7 @@ confirmed does not appear here.
 | **Workers Logs** | **C** | 200,000 log events/day, 3-day retention on Free. | Already in use |
 | **Web Analytics** | **B** | Free, no sampling, no cookie banner implication. | Later; first-party tables suffice |
 
-### 5.2 Outside Cloudflare
+### 5.2 Outside Cloudflare — developer tooling and mobile
 
 | Service | Class | Verified free allowance | Verdict |
 |---|---|---|---|
@@ -174,9 +174,11 @@ These look like the rows above and behave differently. Recorded so nobody re-dis
 1. **KV writes: 1,000/day.** Reads are 100,000/day, which makes KV feel generous. Anything used as a counter,
    rate limiter or session store will hit the write ceiling almost immediately. KV is a **read cache**, nothing
    more. Session tokens and rate limits stay in D1.
-2. **You cannot email members for free. Anywhere.** This is the single hardest constraint in the stack, and it
-   is a *plan* restriction, not a quota one — the free tier has no mechanism to reach an arbitrary address.
-   It is why recovery is offline codes (`AUTH.md` §5) rather than reset links.
+2. **Cloudflare cannot email your members for free — but that is not the same as "nobody can".** On Workers
+   Free, Email Sending refuses any recipient that is not a verified address in your own account; that is a
+   *plan* restriction, not a quota. **This document previously generalised that to "anywhere", which was
+   wrong.** Brevo sends 300 emails/day forever with no card (§5.4). The constraint is real but it is
+   Cloudflare-specific, and the corrected analysis is in §5.5.
 3. **Expo Free's licence terms.** The free tier is for "pre‑revenue startups, proof of concepts, and hobby and
    student projects", and commercial projects above **$1,500/month revenue** are required to move to a paid
    plan. So the free tier is not a permanent home for a revenue-generating app. It also caps OTA updates at
@@ -192,6 +194,82 @@ These look like the rows above and behave differently. Recorded so nobody re-dis
    from `*.workers.dev` to a real domain later invalidates every passkey on every device (`AUTH.md` §6). Decide
    the domain **before** public signups, not after.
 
+### 5.4 Outside Cloudflare — infrastructure, identity and inference (2026-12-28)
+
+| Service | Category | Class | Verified free allowance | Card? | Verdict |
+|---|---|---|---|---|---|
+| **Brevo** | Transactional + marketing email | **C** | **300 emails/day, no time limit**, 100,000 contacts, 1 user. Marketing and transactional share the cap. Up to 1,000 extra transactional emails queue at the limit. Every free email carries "Sent with Brevo" branding. Accounts inactive for **4 months are deleted with their data**. **Refuses a Gmail sender** — you must send from a domain you own. | No | **Only viable $0 member-email path — see §5.5** |
+| **UptimeRobot** | External uptime monitoring | **C** | **50 monitors, 5-minute checks**, 1 public status page, 5 integrations, 3-month retention. Commercial use explicitly permitted since 2026-06-08 (it used to be personal-only). | No | **Adopt** — external checks are the one thing your own Cron cannot do: notice that you are down |
+| **Healthchecks.io** | Cron / dead-man's-switch | **A** (BSD-3, self-hostable) · hosted **C** | **20 checks**, 100 log entries each. Alerts when a scheduled job *fails to check in*. | No | **Adopt** — silently dead Cron jobs are invisible to uptime monitors |
+| **eu.org** | Free domain, full NS control | **C** | Free `yourname.eu.org` since 1996, permanent, no renewal, bring your own nameservers. Manual volunteer approval, days to **months**. Policy discourages commercial use. | No | Reject for this project (§5.6) |
+| **is-a.dev** | Free subdomain | **C** | Free forever, **on the Public Suffix List**, supports A/CNAME/**MX**/TXT. Must relate to software development; volunteer PR review. | No | Reject as permanent identity (§5.6) |
+| **pp.ua** | Free domain | **C** | Free second-level name, **1-year term**, renewed by SMS. WHOIS details always public. | No | **X** — term + SMS dependency |
+| **DigitalPlat** (`dpdns.org`, `us.kg` …) | Free subdomains | **C** | Free, bring your own nameservers. Explicitly **no uptime promise**; community-run. | No | **X** — cannot hold an identity |
+| **Groq** | LLM inference | **C** | **10 requests/min, 100 requests/day** on gpt-oss (it was 30/min and 1,000/day in November 2026). Llama models were **removed from the free plan in August 2026**. Limits are per organisation, so extra keys add nothing. | No | Not a dependency — see the warning below |
+| **Google Gemini API** | LLM inference | **C/D** | Flash 5 RPM / **20 RPD**; Flash-Lite 15 RPM / 500 RPD, per project (limits are not published by Google; these are measured). **On the free tier your prompts may be used to improve Google's products.** Not offered in every country. | No | **Reject** — trivial caps plus a privacy catch |
+| **Deno Deploy / Val Town / Koyeb** | Edge/serverless alt-runtimes | **C** | Free tiers exist but each is a **new vendor holding the same class of risk** as the runtime you already have, with no capability Workers lacks here. | No | Not worth the surface area |
+
+**The Groq row is the most useful data point in this document.** In November 2026 it was 30 RPM / 1,000 RPD;
+by December it was 10 RPM / 100 RPD; Llama was withdrawn from the free tier entirely in August. Three
+degradations in four months, on a service that markets a "free tier". This is not an argument against free
+services — it is the argument for only ever depending on the ones where **exhaustion is an error, not a bill**,
+and for keeping the fallback inside infrastructure you already control.
+
+### 5.5 Correction: member-facing email is possible, and my earlier claim was wrong
+
+This document previously stated that members could not be emailed for free *anywhere*, and the product
+decisions followed from that: recovery is offline codes, no verification emails, no digests. **The Cloudflare
+half of that was right. The generalisation was wrong.**
+
+Brevo's free plan is 300 emails/day forever, no card. That is enough for email verification and password-reset
+links during a closed beta, and it is the standard price for a small product's transactional mail. So why is
+recovery still offline codes?
+
+Because of what happens when a free tier changes. Three things in this document happened *in the last four
+months*: AI Search started billing on 2026-12-01, Groq cut free limits by 90%, and Cloudflare made Cloud
+Storage paid-only in February. If password reset depends on Brevo and Brevo changes terms, every member who
+forgets a password is locked out. If password reset depends on a Code the member saved, nothing external can
+break it.
+
+**The design that follows is a hierarchy, not a choice:**
+
+| Layer | Mechanism | Depends on | Failure mode |
+|---|---|---|---|
+| 1 | **Recovery codes** (`AUTH.md` §5) | Nothing | Only if the member never saved them |
+| 2 | Password | Nothing | Forgotten |
+| 3 | Email reset link via Brevo | A vendor, a domain, 300/day | Vendor changes terms → layer 3 degrades, 1 and 2 still work |
+
+So: keep recovery codes as the load-bearing path (already built and verified), and add Brevo **later** as a
+convenience layer for verification and reset — never as the only route back in. Anything that adds a vendor
+must be architected so its disappearance is an inconvenience, not a lockout.
+
+**Costs of the Brevo path, stated plainly:** "Sent with Brevo" branding on every email; marketing and
+transactional share one 300/day budget; 4 months of inactivity deletes the account and its data; and it
+requires a domain you own (see §5.6).
+
+### 5.6 The domain question — the one place $0 genuinely fails
+
+Passkeys bind to the relying-party ID, which is the registrable domain (`AUTH.md` §6). Every member's passkey
+is therefore tied to whatever domain they signed up on. Changing it invalidates every passkey on every device.
+
+Free options were checked and all fail for a *platform that intends to earn*:
+
+| Option | Fatal problem |
+|---|---|
+| `createsphere.workers.dev` / `*.vercel.app` | Not a domain you control; it belongs to the host and changes with the host. Also cannot receive mail usefully (no MX control), so Brevo and Email Routing are both blocked. |
+| **eu.org** | Volunteer approval takes days to months; policy discourages commercial use; a platform that later monetises is exactly what that policy targets. |
+| **is-a.dev** | Free and on the Public Suffix List with MX support — the best of the free options — but restricted to *software development* content and granted by pull request. A general community platform is outside the stated purpose, and revocation would take every passkey with it. |
+| **pp.ua / DigitalPlat** | Term limits, SMS renewals, or an explicit "no uptime promise". Not an identity. |
+
+**Conclusion: a purchased domain (~$10–15/year) is required before public launch.** It is the only
+unavoidable recurring cost in the whole plan besides mobile store fees, and it is load-bearing for three
+separate things: passkey RP ID, Brevo sending, and Cloudflare Email Routing (which needs the MX records).
+
+**Mitigation already built:** because recovery codes exist, a forced domain migration is survivable — every
+member can still get back in and re-register a passkey on the new origin. Without them, a domain move would be
+catastrophic. This is the clearest example in the project of a "free" decision being right for reasons other
+than cost.
+
 ---
 
 ## 6. What the wider field actually unlocks
@@ -206,6 +284,9 @@ cost money. They do not.
 | **Bot defence** | Turnstile | Unlimited. | **Do before public signups.** Cheapest abuse fix available and it costs nothing. |
 | **Owner alerting** — quota warnings, error digests, deploy notices | Email Sending → verified destination | Free and uncounted, forever. | Wire it now: this is how the owner finds out before members do. |
 | **Semantic search** | Vectorize (5M stored dims ≈ 6,500 vectors at 768 dims) | 30M queried dims/month. | Only when `LIKE` search actually breaks. |
+| **Real full-text search, no vendor at all** | **SQLite FTS5 — compiled into D1** | No quota of its own; index costs ~20–30% of base-table size against the 500 MB DB cap. | **Better than the `LIKE` search shipped today.** BM25 ranking, phrase/prefix queries, `snippet()`, and it is plain SQLite — zero vendor. Costs a migration plus triggers. |
+| **Knowing the site is down** | UptimeRobot (50 monitors) + Healthchecks.io (20 cron checks) | Both free, no card. | **Adopt.** Self-monitoring cannot detect its own outage. |
+| **Member email** | Brevo 300/day | See §5.5. | Later, as convenience only — never the only way back in. |
 
 ### The AI cost arithmetic, since "free" deserves a number
 
@@ -253,7 +334,12 @@ Revisit this register when any of these become true:
 5. The owner acquires a persistent self-hosted server (Class F) — this changes most rows above.
 6. Realtime (Durable Objects) approaches 60% of 100,000 requests/day.
 7. Workers AI approaches 60% of 10,000 Neurons/day.
-8. A member-facing email need becomes launch-blocking (verification, digests). There is no free answer; this
-   forces an explicit owner decision rather than a quiet upgrade.
+8. A member-facing email need becomes launch-blocking (verification, digests). Brevo covers it at $0 up to
+   300/day; above that, or if its terms change, this forces an explicit owner decision rather than a quiet
+   upgrade.
+9. Any adopted free service announces a pricing change or a limit reduction. Treat this as a **trigger to
+   re-audit the whole register**, not just that row — the Groq case (§5.4) shows degradations arrive in
+   clusters.
+10. FTS5 index growth pushes the database past 350 MB (each index is 20–30% of its base table).
 
 Until a trigger fires, no new infrastructure is added.
