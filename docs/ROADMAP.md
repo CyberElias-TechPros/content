@@ -7,10 +7,10 @@ Measured from the repository, not from memory:
 
 | Metric | Count |
 |---|---|
-| API routes | 91 |
+| API routes | 93 |
 | OpenAPI operations | 86 |
-| Web pages | 20 |
-| Migrations | 17 |
+| Web pages | 23 |
+| Migrations | 19 |
 | Tables | 83 |
 | Unit tests | 79 |
 | E2E checks (synthetic auth + real HTTP) | 132 |
