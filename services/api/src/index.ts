@@ -8,6 +8,7 @@
  *  - Quota protection: catch D1 errors and degrade to a clear 503 with retry guidance.
  */
 import { fail, ok, preflight, type Ctx, type Env } from "./lib/response";
+import { cachedRead, PUBLIC_REVALIDATE } from "./lib/httpcache";
 import { ApiError } from "./lib/errors";
 import { Router } from "./lib/router";
 import { queryOne } from "./lib/db";
@@ -119,30 +120,40 @@ api.get("/health", async (ctx) => {
  * the route surface has not changed unexpectedly.
  */
 api.get("/openapi", async (ctx) => {
-  const paths: Record<string, Record<string, unknown>> = {};
-  for (const route of api.list()) {
-    const key = route.path;
-    paths[key] = paths[key] ?? {};
-    paths[key][route.method.toLowerCase()] = {
-      summary: route.path,
-      security: route.requiresAuth ? [{ sessionCookie: [] }] : [],
-      responses: {
-        "200": { description: "Envelope: { data, meta }" },
-        default: { description: "Error envelope: { error: { code, message }, meta: { requestId } }" },
+  /*
+   * Built once per isolate instead of once per request.
+   *
+   * The document is derived entirely from the route table, which cannot change between requests within a
+   * deployment, so assembling 93 route entries on every hit is pure waste. The 60 s TTL is a ceiling, not a
+   * requirement: the value is constant, so a cache entry is only ever replaced by an identical one.
+   */
+  const document = await cachedRead("openapi", 60_000, async () => {
+    const paths: Record<string, Record<string, unknown>> = {};
+    for (const route of api.list()) {
+      const key = route.path;
+      paths[key] = paths[key] ?? {};
+      paths[key][route.method.toLowerCase()] = {
+        summary: route.path,
+        security: route.requiresAuth ? [{ sessionCookie: [] }] : [],
+        responses: {
+          "200": { description: "Envelope: { data, meta }" },
+          default: { description: "Error envelope: { error: { code, message }, meta: { requestId } }" },
+        },
+      };
+    }
+    return {
+      openapi: "3.1.0",
+      info: { title: "CreateSphere API", version: "0.1.0" },
+      servers: [{ url: "/api/v1" }],
+      components: {
+        securitySchemes: {
+          sessionCookie: { type: "apiKey", in: "cookie", name: "cs_session" },
+        },
       },
+      paths,
     };
-  }
-  return ok(ctx, {
-    openapi: "3.1.0",
-    info: { title: "CreateSphere API", version: "0.1.0" },
-    servers: [{ url: "/api/v1" }],
-    components: {
-      securitySchemes: {
-        sessionCookie: { type: "apiKey", in: "cookie", name: "cs_session" },
-      },
-    },
-    paths,
   });
+  return ok(ctx, document, { cache: PUBLIC_REVALIDATE });
 }, false);
 
 api.get("/", async (ctx) =>
@@ -151,7 +162,7 @@ api.get("/", async (ctx) =>
     version: "0.1.0",
     docs: "/api/v1/openapi",
     endpoints: api.list().filter((r) => !r.path.startsWith("/admin")),
-  }), false);
+  }, { cache: PUBLIC_REVALIDATE }), false);
 
 async function dispatch(request: Request, env: Env): Promise<Response> {
     const requestId = crypto.randomUUID();

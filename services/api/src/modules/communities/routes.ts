@@ -8,6 +8,7 @@ import { batch, changesOf, decodeCursor, encodeCursor, execute, parseJson, query
 import { nowIso, uuid } from "../../lib/crypto";
 import { requireFlag } from "../../lib/flags";
 import { enforceRateLimit } from "../../middleware/rate-limit";
+import { PUBLIC_REVALIDATE } from "../../lib/httpcache";
 
 export const communityRoutes = new Router();
 
@@ -28,7 +29,7 @@ communityRoutes.get("/communities", async (ctx) => {
          FROM community_members cm JOIN communities c ON c.id = cm.community_id
         WHERE cm.user_id = ? AND cm.status = 'active' AND c.status = 'approved' AND c.deleted_at IS NULL
         ORDER BY c.member_count DESC LIMIT ?`, [user.id, limit]);
-    return ok(ctx, rows, { hasMore: false });
+    return ok(ctx, rows, { hasMore: false, cache: PUBLIC_REVALIDATE });
   }
 
   const clauses = [`c.status = 'approved'`, `c.deleted_at IS NULL`, `c.visibility <> 'unlisted'`];
@@ -46,7 +47,12 @@ communityRoutes.get("/communities", async (ctx) => {
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
   const last = page[page.length - 1];
-  return ok(ctx, page, { hasMore, nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : undefined });
+  return ok(ctx, page, {
+    hasMore,
+    nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : undefined,
+    // The directory is the same for everyone and changes a handful of times a day.
+    cache: PUBLIC_REVALIDATE,
+  });
 }, false);
 
 communityRoutes.get("/communities/:slug", async (ctx) => {

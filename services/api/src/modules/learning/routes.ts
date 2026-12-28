@@ -5,6 +5,7 @@ import { requireUser } from "../../middleware/permissions";
 import { batch, queryAll, queryOne } from "../../lib/db";
 import { nowIso, uuid } from "../../lib/crypto";
 import { awardReward } from "../rewards/engine";
+import { PUBLIC_REVALIDATE } from "../../lib/httpcache";
 
 export const learningRoutes = new Router();
 
@@ -23,7 +24,7 @@ learningRoutes.get("/learning/courses", async (ctx) => {
        FROM courses c LEFT JOIN categories cat ON cat.id = c.category_id
       WHERE ${clauses.join(" AND ")}
       ORDER BY c.position, c.enrollee_count DESC LIMIT 60`, params);
-  return ok(ctx, rows);
+  return ok(ctx, rows, { cache: PUBLIC_REVALIDATE });
 }, false);
 
 learningRoutes.get("/learning/courses/:slug", async (ctx) => {
