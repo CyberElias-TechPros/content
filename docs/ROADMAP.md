@@ -16,6 +16,7 @@ Measured from the repository, not from memory:
 | E2E checks (synthetic auth + real HTTP) | 59 |
 | Docs | 10 |
 | Unresolved issues | 17 (see §W) |
+| Tracked items | **398** — 143 done · 217 pending · 9 next · 12 partial · 15 blocked on you · 3 decisions · 5 rejected |
 
 Run `npm run stats` after any big change; it regenerates the numbers above so this table cannot quietly rot.
 Cross-check against the running Worker: `/api/v1/openapi` reports 80 paths / 86 operations, generated from the
