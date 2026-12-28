@@ -1,0 +1,112 @@
+/**
+ * CreateSphere API entry point (Cloudflare Worker).
+ * Modular monolith: every domain is a Router mounted below. One deploy, one DB, clear seams.
+ *
+ * Cost posture ($0):
+ *  - No external SaaS calls on any request path.
+ *  - Media served from R2; puzzles generated client-side.
+ *  - Quota protection: catch D1 errors and degrade to a clear 503 with retry guidance.
+ */
+import { fail, ok, preflight, type Ctx, type Env } from "./lib/response";
+import { ApiError } from "./lib/errors";
+import { Router } from "./lib/router";
+import { authenticate } from "./middleware/auth";
+import { authRoutes } from "./modules/auth/routes";
+import { userRoutes } from "./modules/users/routes";
+import { communityRoutes } from "./modules/communities/routes";
+import { postRoutes } from "./modules/posts/routes";
+import { learningRoutes } from "./modules/learning/routes";
+import { studioRoutes } from "./modules/studio/routes";
+import { gameRoutes } from "./modules/games/routes";
+import { resourceRoutes } from "./modules/resources/routes";
+import { rewardsRoutes } from "./modules/rewards/routes";
+import { notificationRoutes } from "./modules/notifications/routes";
+import { moderationRoutes } from "./modules/moderation/routes";
+import { analyticsRoutes } from "./modules/analytics/routes";
+
+export type { Env };
+
+const api = new Router();
+
+// Compose the modular monolith: one deploy, one DB, explicit domain seams.
+api
+  .absorb(authRoutes)
+  .absorb(userRoutes)
+  .absorb(communityRoutes)
+  .absorb(postRoutes)
+  .absorb(learningRoutes)
+  .absorb(studioRoutes)
+  .absorb(gameRoutes)
+  .absorb(resourceRoutes)
+  .absorb(rewardsRoutes)
+  .absorb(notificationRoutes)
+  .absorb(moderationRoutes)
+  .absorb(analyticsRoutes);
+
+api.get("/health", async (ctx) => {
+  const dbCheck = await ctx.env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>().catch(() => null);
+  return ok(ctx, {
+    status: dbCheck?.ok === 1 ? "ok" : "degraded",
+    environment: ctx.env.ENVIRONMENT,
+    time: new Date().toISOString(),
+  });
+}, false);
+
+api.get("/", async (ctx) =>
+  ok(ctx, {
+    name: "CreateSphere API",
+    version: "0.1.0",
+    docs: "/api/v1/openapi",
+    endpoints: api.list().filter((r) => !r.path.startsWith("/admin")),
+  }), false);
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const requestId = crypto.randomUUID();
+    const url = new URL(request.url);
+
+    const ctx: Ctx = { req: request, env, requestId, url, params: {}, user: null, session: null };
+
+    if (request.method === "OPTIONS") return preflight(ctx);
+
+    // Path prefix: /api/v1/*
+    const prefix = "/api/v1";
+    if (!url.pathname.startsWith(prefix)) {
+      return new Response(JSON.stringify({ error: { code: "NOT_FOUND", message: "Use /api/v1", requestId } }), {
+        status: 404,
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": env.CORS_ORIGIN },
+      });
+    }
+    const path = url.pathname.slice(prefix.length) || "/";
+
+    const match = api.match(request.method, path);
+    if (!match) {
+      return fail(ctx, ApiError.notFound(`No route for ${request.method} ${path}`));
+    }
+
+    try {
+      ctx.params = match.params;
+      await authenticate(ctx);
+      if (match.requiresAuth && !ctx.user) {
+        throw ApiError.unauthenticated();
+      }
+      // CSRF defence-in-depth: state-changing requests must be JSON.
+      if (["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) {
+        const ct = request.headers.get("Content-Type") ?? "";
+        if (request.method !== "DELETE" && !ct.includes("application/json")) {
+          throw ApiError.validation("Content-Type must be application/json");
+        }
+      }
+      return await match.handler(ctx);
+    } catch (err) {
+      // D1 quota / platform limits surface as generic errors — translate to honest, actionable ones.
+      const message = err instanceof Error ? err.message : String(err);
+      if (/quota|too many requests|exceeded/i.test(message) && !(err instanceof ApiError)) {
+        return fail(ctx, ApiError.quota());
+      }
+      return fail(ctx, err);
+    }
+  },
+};
+
+export { api };

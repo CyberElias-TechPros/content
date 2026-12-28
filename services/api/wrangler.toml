@@ -1,0 +1,46 @@
+# CreateSphere API — Cloudflare Workers (free tier)
+# Environments: local / staging / production — separate D1 + R2 bindings + secrets per env.
+name = "createsphere-api"
+main = "src/index.ts"
+compatibility_date = "2024-09-09"
+
+[vars]
+ENVIRONMENT = "development"
+CORS_ORIGIN = "http://localhost:5173"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "createsphere-db"
+database_id = "local-dev-placeholder"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "createsphere-media"
+
+[observability]
+enabled = true
+
+[env.staging]
+name = "createsphere-api-staging"
+vars = { ENVIRONMENT = "staging", CORS_ORIGIN = "https://staging.createsphere.example" }
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "createsphere-db-staging"
+database_id = "staging-placeholder"
+migrations_dir = "migrations"
+[[env.staging.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "createsphere-media-staging"
+
+[env.production]
+name = "createsphere-api"
+vars = { ENVIRONMENT = "production", CORS_ORIGIN = "https://createsphere.example" }
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "createsphere-db"
+database_id = "production-placeholder"
+migrations_dir = "migrations"
+[[env.production.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "createsphere-media"

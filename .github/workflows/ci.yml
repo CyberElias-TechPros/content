@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck (all workspaces)
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build web
+        run: npm run build --workspace=@createsphere/web
+
+      - name: Verify migrations apply to a clean local D1
+        working-directory: services/api
+        run: npx wrangler d1 migrations apply createsphere-db --local
+
+      - name: Verify seed is idempotent
+        working-directory: services/api
+        run: |
+          npx wrangler d1 execute createsphere-db --local --file=../../scripts/seed.sql
+          npx wrangler d1 execute createsphere-db --local --file=../../scripts/seed.sql
