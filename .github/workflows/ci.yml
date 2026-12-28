@@ -33,6 +33,11 @@ jobs:
       - name: Deploy preflight (report only)
         run: npm run preflight -- production --report
 
+      # A dependency that resolves only because npm hoisted it from the root is a dependency that is not declared.
+      # This exact bug passed every check here and failed the first Vercel deploy with "Cannot find module".
+      - name: Dependency audit (every workspace declares what it imports)
+        run: npm run audit:deps
+
       - name: Accessibility audit (no icon-only button without a name)
         run: npm run audit:a11y
 
