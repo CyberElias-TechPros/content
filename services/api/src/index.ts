@@ -62,12 +62,33 @@ api
   .absorb(moderationRoutes)
   .absorb(analyticsRoutes);
 
+/**
+ * Liveness vs readiness, deliberately split.
+ *
+ * `/health` never touches the database. That is a hard rule, not a preference: an uptime monitor
+ * polling a DB-touching health endpoint every 5 minutes will keep a scale-to-zero database awake
+ * forever. On an engine that bills compute time that exhausts the free quota and suspends the
+ * project mid-month; on D1 it wastes row reads. Keeping the edge probe dumb means the monitoring
+ * strategy in ZERO_COST_STACK.md §5 stays compatible with any database we could migrate to.
+ *
+ * Deep checks are opt-in (?deep=1) and must be polled at low frequency — see CAPACITY.md §4.
+ */
 api.get("/health", async (ctx) => {
+  const deep = ctx.url.searchParams.get("deep") === "1";
+  if (!deep) {
+    return ok(ctx, {
+      status: "ok",
+      environment: ctx.env.ENVIRONMENT,
+      time: new Date().toISOString(),
+      checks: { database: "not_checked" },
+    });
+  }
   const dbCheck = await queryOne<{ ok: number }>(ctx.env, "SELECT 1 AS ok").catch(() => null);
   return ok(ctx, {
     status: dbCheck?.ok === 1 ? "ok" : "degraded",
     environment: ctx.env.ENVIRONMENT,
     time: new Date().toISOString(),
+    checks: { database: dbCheck?.ok === 1 ? "ok" : "unreachable" },
   });
 }, false);
 

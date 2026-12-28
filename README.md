@@ -13,6 +13,7 @@ content
 > | [`docs/ZERO_COST_STACK.md`](docs/ZERO_COST_STACK.md) | Verified free-tier limits and what was rejected |
 | [`docs/PORTABILITY.md`](docs/PORTABILITY.md) | How coupled we are to Cloudflare, measured, and the exit path per layer |
 | [`docs/STACK_DECISIONS.md`](docs/STACK_DECISIONS.md) | Evaluation of the proposed alternative stack (Neon, Better Auth, B2, PostHog) with evidence |
+| [`docs/CAPACITY.md`](docs/CAPACITY.md) | How many members $0 supports, what caching really saves, and the degradation ladder |
 
 I think there is a genuinely interesting app opportunity here, particularly if we combine **community, continuous engagement, gamification, user-generated content, AI-powered tools and advertising monetization.**
 

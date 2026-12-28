@@ -25,7 +25,7 @@ Classification legend:
 | Web hosting | Cloudflare Workers static assets / Pages | **C** | Requests shared with the Workers quota below. Static asset requests are free and unlimited. |
 | API runtime | Cloudflare Workers (Free plan) | **C** | **100,000 requests/day**, 10 ms CPU/invocation, 50 subrequests/invocation. Exceeding returns error 1027 until 00:00 UTC. |
 | Database | Cloudflare D1 (Free plan) | **C** | **5M rows read/day**, **100,000 rows written/day**, 5 GB total storage, 500 MB per database, 10 databases, 50 queries per Worker invocation. |
-| Object storage | Cloudflare R2 (Free) | **C** | 10 GB-month storage, 1M Class A ops/month, 10M Class B ops/month, **egress free**. |
+| Object storage | **R2 — NOT USABLE as configured** | **X (for now)** | The allowance (10 GB-month, 1M Class A, 10M Class B, egress free) is real, **but enabling R2 requires a payment method even to stay inside the free tier** — Cloudflare's billing docs put the R2 subscription behind a checkout. That asks the owner for card details, which the mandate forbids. Card-free alternative: store blobs in D1 / Durable Object SQLite (`CAPACITY.md` §7). |
 | Auth — primary | WebAuthn passkeys via `@simplewebauthn/server` (MIT) | **A** | No vendor, no account, no key. ECDSA verification ~1 ms. |
 | Auth — fallback | Self-implemented PBKDF2 + opaque session tokens | **A** | No vendor, but ~35 ms CPU — see §2. |
 | Email — member facing | In-app notifications only | — | **No free path exists.** Cloudflare Email Sending on Workers Free refuses any recipient that is not a verified address in your own account (`E_RECIPIENT_PLAN_RESTRICTED`); arbitrary recipients need Workers Paid. See §5. |
@@ -157,6 +157,14 @@ confirmed does not appear here.
 | **Workers Logs** | **C** | 200,000 log events/day, 3-day retention on Free. | Already in use |
 | **Web Analytics** | **B** | Free, no sampling, no cookie banner implication. | Later; first-party tables suffice |
 
+### 5.1a Caching — read this before planning any "cache everything" layer
+
+Verified from Cloudflare's own docs: **a cache hit is still billed as a request**, and **enabling Workers
+Cache makes static asset requests billable** (they are free and unlimited otherwise). So caching buys CPU and
+D1 row-read savings, not request-budget savings. The only cache layer that saves requests is the browser's.
+Full model, including what each layer defends and the capacity arithmetic:
+**`CAPACITY.md` §3**.
+
 ### 5.2 Outside Cloudflare — developer tooling and mobile
 
 | Service | Class | Verified free allowance | Verdict |
@@ -190,7 +198,11 @@ These look like the rows above and behave differently. Recorded so nobody re-dis
    as one-time for Google, annual for Apple — **confirm current figures before the mobile phase; do not budget
    from memory**). This is the first genuinely unavoidable cost in the entire plan, and it lands at the mobile
    milestone, not at launch.
-6. **A permanent domain is not free either**, and it is load-bearing: passkeys bind to the RP ID, so migrating
+6. **R2 is not card-free.** The free allowance is genuine and egress really is $0 — but the subscription
+   itself sits behind a checkout that needs a card or PayPal, even if you never leave the free tier, and
+   overage then bills that card while budget alerts only notify. Treat R2 as *opt-in for an owner who chooses
+   to add a payment method*, never as the default. Blobs live in D1/DO SQLite until then (`CAPACITY.md` §7).
+7. **A permanent domain is not free either**, and it is load-bearing: passkeys bind to the RP ID, so migrating
    from `*.workers.dev` to a real domain later invalidates every passkey on every device (`AUTH.md` §6). Decide
    the domain **before** public signups, not after.
 
@@ -322,6 +334,12 @@ and none of it is needed to finish the web MVP.
 - Expo: <https://expo.dev/pricing>
 
 ---
+
+## 6.0 Capacity — how many members this actually supports
+
+Roughly **2,000–2,500 daily active members at $0**, bound by **D1's 100,000 rows-written/day**, not by
+requests. The arithmetic, the three levers that move it, the caching model, the degradation ladder and the
+monitoring rule are in **`CAPACITY.md`**.
 
 ## 6.1 Vendor concentration
 
