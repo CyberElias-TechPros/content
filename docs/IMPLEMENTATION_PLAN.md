@@ -58,6 +58,12 @@ The foundation is built and running locally.
    error digest close this for $0.
 8. **No error tracking.** Workers Logs only keeps 3 days on Free. Sentry's Developer plan is free and cannot
    bill overage — 5,000 errors/month, events dropped past the cap (§5.2).
+9. **No browser E2E.** Passkey and recovery flows are verified with synthetic authenticators against real HTTP,
+   because the dev sandbox has no headless browser. **Playwright in CI** closes this for real browsers.
+10. **No machine-readable API contract.** `API_REFERENCE.md` is hand-written and can drift. Emit **OpenAPI** from
+    the route table, render it with **Scalar**, and assert the spec in CI so drift fails the build.
+Both were adopted from the alternative-stack proposal — see `STACK_DECISIONS.md` §7, which also records why
+Neon, Better Auth, Backblaze B2 and pg-boss were rejected with measurements.
 
 ---
 
