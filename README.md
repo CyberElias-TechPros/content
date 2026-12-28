@@ -17,6 +17,7 @@ content
 | [`docs/LAUNCH_PLAN.md`](docs/LAUNCH_PLAN.md) | **The $0 launch plan** — surface-by-surface readiness, blockers, gates, tripwire |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | **Every action to launch** — hierarchical backlog with live status, next-up queue, issue register |
 | [`docs/FREE_SERVICE_CATALOGUE.md`](docs/FREE_SERVICE_CATALOGUE.md) | **The survey** — every free service considered, its real limit, and what happens at it |
+| [`docs/BACKUP.md`](docs/BACKUP.md) | Backup and restore drill — the free plan has no point-in-time recovery |
 
 I think there is a genuinely interesting app opportunity here, particularly if we combine **community, continuous engagement, gamification, user-generated content, AI-powered tools and advertising monetization.**
 

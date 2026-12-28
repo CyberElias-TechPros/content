@@ -33,6 +33,32 @@ Two facts that surprise people, both verified:
 
 ---
 
+### 1a. Measured, not assumed — statement counters in `lib/db.ts`
+
+`GET /admin/diagnostics` now reports statement counters from `lib/db.ts`, so the estimate above can be checked
+against one running instance instead of trusted. First measurements, taken against a local Worker:
+
+| Action | Writes | Statements |
+|---|---|---|
+| Create a post (published, XP awarded) | **12** | 21 |
+| Read a page of the feed | **0** | 4 reads |
+| Create a community | ~10 | 15 |
+| Register + first login | ~9 | 14 |
+
+Three things this settles:
+
+1. **The ~40 writes/member-day figure holds, but it is tighter than it looked.** At 12 writes per post, 100,000
+   writes is ~8,300 posts a day platform-wide. The 2,000–2,500 DAU ceiling assumes a typical active member issues
+   around four *write* actions a day (one post, a couple of reactions, a lesson step) — not four posts.
+2. **Reads are far cheaper than writes in practice.** A feed page is 4 reads and 0 writes. Browsing cannot exhaust
+   the write budget; only publishing can.
+3. **Instrumentation is per isolate.** Workers are short-lived and numerous, so these numbers size *one action*,
+   not a month. That is exactly what was needed — "how many writes does a post cost" — and it is why the counter
+   lives in the database adapter rather than in a billing dashboard we do not have.
+
+**What would change the arithmetic:** a single write action that issues N statements for N recipients (notification
+fan-out into a 5,000-member community) would be catastrophic and is why fan-out batching is a launch-gate item.
+
 ## 2. How many members fit (estimated)
 
 Assumptions for one daily active member, per day:

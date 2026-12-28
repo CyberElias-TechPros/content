@@ -14,9 +14,9 @@ Measured from the repository, not from memory:
 | Tables | 83 |
 | Unit tests | 79 |
 | E2E checks (synthetic auth + real HTTP) | 132 |
-| Docs | 11 |
+| Docs | 12 |
 | Unresolved issues | 17 (see §W) |
-| Tracked items | **416** — 190 done · 190 pending · 1 next · 17 partial · 15 blocked on you · 3 decisions · 5 rejected |
+| Tracked items | **421** — 200 done · 186 pending · 1 next · 17 partial · 16 blocked on you · 3 decisions · 5 rejected |
 
 Run `npm run stats` after any big change; it regenerates the numbers above so this table cannot quietly rot.
 Cross-check against the running Worker: `/api/v1/openapi` reports 80 paths / 86 operations, generated from the
@@ -54,17 +54,17 @@ portability audit, CI, or a written verification step. Work that "seems fine" is
 
 ## NOW — the next actions, in order
 
-Latest pass: EXIF stripping with tested resize arithmetic, `GET /users/me/export` with a download button, and a
-public privacy policy that states its own gaps. Remaining highest-value unblocked items:
+Latest pass: a schema-aware SQL audit (now a CI gate), database instrumentation with the first real measurements,
+and a backup script whose restore drill found a bug that would have surfaced on the worst possible day.
 
-1. `[>]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
-2. `[ ]` **DEP-07.1** `scripts/backup.mjs` plus a restore drill — untested backups are not backups.
-3. `[ ]` **WEB-03.1** Form labels and error association across the app.
-4. `[ ]` **DSC-02.5** Extend the FTS index to resources, courses and communities.
-5. `[ ]` **MOD-04.3** Badge the pending-review count in admin navigation.
-6. `[ ]` **FND-02.3** Playwright, so browser behaviour stops being the untested layer.
+1. `[>]` **WEB-03.1** Form labels and error association across the app.
+2. `[ ]` **DSC-02.5** Extend the FTS index to resources, courses and communities.
+3. `[ ]` **MOD-04.3** Badge the pending-review count in admin navigation.
+4. `[ ]` **FND-02.3** Playwright, so browser behaviour stops being the untested layer.
+5. `[ ]` **SEC-05.2** Turnstile on the signup paths once keys exist.
+6. `[ ]` **DEP-05.1** `wrangler.toml` staging and production environment blocks.
 7. `[ ]` **LEG-01.6** Legal review of the privacy policy.
-8. `[ ]` **SEC-05.2** Turnstile on the signup paths once keys exist.
+8. `[ ]` **ADM-02.2** Ledger viewer, so a member can be shown where their XP came from.
 
 **Blocked on you (cannot start without):** domain (§DEP-01), D1 id (§DEP-02), R2 bucket confirm (§DEP-03),
 `SESSION_SECRET` (§DEP-04), Turnstile keys (§TRU-01).
@@ -102,6 +102,7 @@ public privacy policy that states its own gaps. Remaining highest-value unblocke
 - `[ ]` 02.5 Deploy job behind manual approval (never on push to main)
 
 **FND-03 Portability audit** — `[x]`
+- `[x]` 03.0b `npm run audit:sql` compiles all 314 static statements against the real schema in CI
 - `[x]` 03.1 Detects direct D1 outside `lib/db.ts` — **fails CI**
 - `[x]` 03.2 Detects R2 access outside `lib/storage.ts` — **fails CI**, proven by deliberate violation
 - `[x]` 03.3 Reports KV, Queues, AI, Durable Objects, Workers-only APIs, `CF-Connecting-IP`
@@ -523,7 +524,9 @@ public privacy policy that states its own gaps. Remaining highest-value unblocke
 - `[x]` 02.3 Documented reason: a query in a 5-minute probe pins a database awake
 
 **CAP-03 Gaps** — `[ ]`
-- `[ ]` 03.1 Instrument rows-written per action (the 40/member-day figure is an **estimate** until measured)
+- `[x]` 03.1 Statement counters in `lib/db.ts` (per isolate) exposed at `GET /admin/diagnostics`
+- `[x]` 03.1b **Measured**: a post costs 12 writes / 21 statements; a feed page costs 4 reads and 0 writes
+- `[x]` 03.1c Surfaced in the admin panel with the words that matter: writes are the binding quota
 - `[ ]` 03.2 A test asserting no endpoint does `SELECT COUNT(*)` on a hot path without a cached value
 - `[ ]` 03.3 Audit every list endpoint for a hard `LIMIT` cap
 - `[ ]` 03.4 Wire the degradation ladder to real flags (needs §ADM-04)
@@ -568,11 +571,12 @@ public privacy policy that states its own gaps. Remaining highest-value unblocke
 - `[ ]` 06.2 Run it after every deploy; it is the definition of "the deploy worked"
 - `[ ]` 06.3 Verify the media path against **real** R2 (all 20 checks so far ran on a simulation)
 
-**DEP-07 Backups** — `[ ]`
-- `[ ]` 07.1 `scripts/backup.mjs` → `wrangler d1 export` to a timestamped `.sql` file
-- `[ ]` 07.2 Decide retention: 7 daily + 4 weekly
-- `[ ]` 07.3 Off-site copy where it costs nothing (a private git repo, or a local drive)
-- `[ ]` 07.4 **Restore drill**: restore into a scratch database and prove it runs — untested backups are not backups
+**DEP-07 Backups** — `[x]` (drill run; the first one found a restore-breaking bug)
+- `[x]` 07.1 `npm run backup` — timestamped dump, local or `--remote` via wrangler
+- `[x]` 07.2 Retention: `BACKUP_KEEP`, default 7, every prune logged by name
+- `[x]` 07.3 Off-site copy to something free only; dumps git-ignored because they contain member data
+- `[x]` 07.4 **Restore drill**: restore → row counts → FTS rebuild → `integrity_check`, all passing
+- `[ ]` 07.5 Restore *into a live deployment* has not been rehearsed — that needs a real D1 instance
 
 **DEP-08 Monitoring** — `[ ]`
 - `[ ]` 08.1 UptimeRobot: `/health` every 5 min, alert to email

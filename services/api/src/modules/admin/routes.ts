@@ -18,6 +18,7 @@ import { requireAdmin } from "../../middleware/permissions";
 import { execute, queryAll, queryOne } from "../../lib/db";
 import { nowIso } from "../../lib/crypto";
 import { clearFlagCache, listFlags, type FlagKey } from "../../lib/flags";
+import { dbStats } from "../../lib/db";
 
 export const adminRoutes = new Router();
 
@@ -28,6 +29,22 @@ const KNOWN_FLAGS = new Set<FlagKey>([
   "community_creation_open",
   "monetisation_enabled",
 ]);
+
+/**
+ * Database statement counters, so the capacity model can be checked against reality.
+ *
+ * `docs/CAPACITY.md` estimates ~40 writes per member-day and derives a ~2,500 DAU ceiling from it. That estimate
+ * was never measured. This endpoint makes one action measurable: hit it, do the thing, hit it again, subtract.
+ */
+adminRoutes.get("/admin/diagnostics", async (ctx) => {
+  requireAdmin(ctx);
+  return ok(ctx, {
+    database: dbStats(),
+    environment: ctx.env.ENVIRONMENT,
+    storageCeilingBytes: Number(ctx.env.STORAGE_CEILING_BYTES ?? 8 * 1024 * 1024 * 1024),
+    memberCeilingBytes: Number(ctx.env.MEMBER_STORAGE_CEILING_BYTES ?? 100 * 1024 * 1024),
+  });
+});
 
 adminRoutes.get("/admin/flags", async (ctx) => {
   requireAdmin(ctx);

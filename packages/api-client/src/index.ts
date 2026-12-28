@@ -159,6 +159,7 @@ export function createApiClient({ baseUrl, fetchFn = fetch }: ApiClientOptions) 
     analyticsRetention: () => get("/admin/analytics/retention"),
     // Operations: flags are the kill switch, pending posts are the queue that had no door.
     adminFlags: () => get("/admin/flags"),
+    adminDiagnostics: () => get("/admin/diagnostics"),
     setFlag: (key: string, enabled: boolean) => patch(`/admin/flags/${key}`, { enabled }),
     pendingPosts: (limit = 25) => get(`/admin/posts/pending?limit=${limit}`),
     reviewPost: (id: string, payload: unknown) => post(`/admin/posts/${id}/review`, payload),

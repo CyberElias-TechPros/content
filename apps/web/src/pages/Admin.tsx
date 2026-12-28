@@ -21,6 +21,12 @@ interface PendingPost {
   community_id: string; community_name: string; community_slug: string;
 }
 interface FlagRow { key: string; enabled: boolean; description: string | null; rolloutPercent: number }
+interface Diagnostics {
+  database: { statements: number; reads: number; writes: number; batches: number; uptimeSeconds: number; note: string };
+  environment: string;
+  storageCeilingBytes: number;
+  memberCeilingBytes: number;
+}
 interface PendingResource { id: string; title: string; description: string; resource_type: string; author_username: string }
 interface Overview {
   northStar: { label: string; value: number; weekStart: string };
@@ -48,6 +54,12 @@ export default function Admin() {
     queryKey: ["admin", "pending-posts"],
     queryFn: () => api.pendingPosts() as Promise<PendingPost[]>,
     enabled: !!me,
+  });
+
+  const { data: diagnostics } = useQuery({
+    queryKey: ["admin", "diagnostics"],
+    queryFn: () => api.adminDiagnostics() as Promise<Diagnostics>,
+    enabled: isAdmin,
   });
 
   const { data: flags } = useQuery({
@@ -348,6 +360,24 @@ export default function Admin() {
 
       {tab === "flags" && isAdmin && (
         <>
+          {diagnostics && (
+            <Card sx={{ p: 2.5, mb: 2 }}>
+              <Typography sx={{ fontWeight: 700, mb: 0.5 }}>Database activity</Typography>
+              <Typography sx={{ fontSize: 12.5, color: "text.secondary", mb: 1.5 }}>
+                {diagnostics.database.note} Uptime {Math.round(diagnostics.database.uptimeSeconds / 60)} min.
+              </Typography>
+              <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+                <Chip size="small" label={`${diagnostics.database.statements} statements`} />
+                <Chip size="small" label={`${diagnostics.database.reads} reads`} />
+                <Chip size="small" label={`${diagnostics.database.writes} writes`} color="warning" variant="outlined" />
+                <Chip size="small" label={`${diagnostics.database.batches} batches`} />
+                <Chip size="small" label={diagnostics.environment} variant="outlined" />
+              </Stack>
+              <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 1.5 }}>
+                Writes are the binding quota (100,000/day). A published post costs 12; browsing costs none.
+              </Typography>
+            </Card>
+          )}
           <Alert severity="warning" sx={{ mb: 2 }}>
             Flags take effect within a minute across all running instances — the cache on this instance is cleared
             immediately. Every change is audited with the actor and the previous value.

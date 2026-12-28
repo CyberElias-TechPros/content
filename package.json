@@ -22,7 +22,10 @@
     "db:seed": "node scripts/seed.mjs",
     "audit:portability": "node scripts/portability-audit.mjs",
     "stats": "node scripts/stats.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "audit:sql": "python3 scripts/sql-audit.py",
+    "backup": "node scripts/backup.mjs export",
+    "backup:verify": "node scripts/backup.mjs verify"
   },
   "engines": {
     "node": ">=20"

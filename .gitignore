@@ -11,3 +11,6 @@ build/
 out/
 .vercel/
 *.tsbuildinfo
+
+# Database dumps: never commit these (they contain real member data)
+backups/

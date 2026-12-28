@@ -24,6 +24,11 @@ jobs:
       - name: Portability audit (database seam must hold)
         run: npm run audit:portability
 
+      # Compiles every static SQL statement against the real schema. TypeScript cannot see inside a SQL
+      # string, and an invented column has reached this API twice — once caught by hand, once in CI now.
+      - name: SQL audit (every statement compiles against the migrations)
+        run: npm run audit:sql
+
       - name: Typecheck (all workspaces)
         run: npm run typecheck
 
