@@ -105,6 +105,41 @@ api.get("/health", async (ctx) => {
   });
 }, false);
 
+/**
+ * Machine-readable contract, generated from the route table rather than hand-written.
+ *
+ * Deliberately minimal and honest: it states paths, methods, auth requirements and the error envelope — the
+ * things the router actually knows. It does not invent request/response schemas it cannot verify. Prose
+ * contracts live in docs/API_REFERENCE.md; this exists so the advertised link is real and so CI can assert
+ * the route surface has not changed unexpectedly.
+ */
+api.get("/openapi", async (ctx) => {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const route of api.list()) {
+    const key = route.path;
+    paths[key] = paths[key] ?? {};
+    paths[key][route.method.toLowerCase()] = {
+      summary: route.path,
+      security: route.requiresAuth ? [{ sessionCookie: [] }] : [],
+      responses: {
+        "200": { description: "Envelope: { data, meta }" },
+        default: { description: "Error envelope: { error: { code, message }, meta: { requestId } }" },
+      },
+    };
+  }
+  return ok(ctx, {
+    openapi: "3.1.0",
+    info: { title: "CreateSphere API", version: "0.1.0" },
+    servers: [{ url: "/api/v1" }],
+    components: {
+      securitySchemes: {
+        sessionCookie: { type: "apiKey", in: "cookie", name: "cs_session" },
+      },
+    },
+    paths,
+  });
+}, false);
+
 api.get("/", async (ctx) =>
   ok(ctx, {
     name: "CreateSphere API",

@@ -14,6 +14,7 @@ content
 | [`docs/PORTABILITY.md`](docs/PORTABILITY.md) | How coupled we are to Cloudflare, measured, and the exit path per layer |
 | [`docs/STACK_DECISIONS.md`](docs/STACK_DECISIONS.md) | Evaluation of the proposed alternative stack (Neon, Better Auth, B2, PostHog) with evidence |
 | [`docs/CAPACITY.md`](docs/CAPACITY.md) | How many members $0 supports, what caching really saves, and the degradation ladder |
+| [`docs/LAUNCH_PLAN.md`](docs/LAUNCH_PLAN.md) | **The $0 launch plan** — surface-by-surface readiness, blockers, gates, tripwire |
 
 I think there is a genuinely interesting app opportunity here, particularly if we combine **community, continuous engagement, gamification, user-generated content, AI-powered tools and advertising monetization.**
 
