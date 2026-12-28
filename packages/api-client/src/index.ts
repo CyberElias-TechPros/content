@@ -97,6 +97,7 @@ export function createApiClient({ baseUrl, fetchFn = fetch }: ApiClientOptions) 
     updateMe: (payload: unknown) => patch("/users/me", payload),
     completeOnboarding: (payload: unknown) => post("/users/me/onboarding", payload),
     getUser: (username: string) => get(`/users/${encodeURIComponent(username)}`),
+    exportMyData: () => get<Record<string, unknown>>("/users/me/export"),
     follow: (username: string) => post(`/users/${encodeURIComponent(username)}/follow`),
     unfollow: (username: string) => del(`/users/${encodeURIComponent(username)}/follow`),
     userCommunities: (username: string) => get(`/users/${encodeURIComponent(username)}/communities`),

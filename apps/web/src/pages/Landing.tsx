@@ -1,5 +1,5 @@
-import { useNavigate } from "react-router-dom";
-import { Box, Button, Card, Container, Grid, Stack, Typography } from "@mui/material";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { Box, Button, Card, Container, Grid, Link, Stack, Typography } from "@mui/material";
 import { motion } from "framer-motion";
 import GroupsIcon from "@mui/icons-material/Groups";
 import SchoolIcon from "@mui/icons-material/School";
@@ -67,6 +67,20 @@ export default function Landing() {
             "Did I do something meaningful today?" Every part of CreateSphere is designed to make the answer yes —
             and to show you the progress afterwards.
           </Typography>
+        </Box>
+
+        <Box sx={{ mt: 6, pt: 3, borderTop: "1px solid #eceef4", textAlign: "center" }}>
+          <Stack direction="row" spacing={2} justifyContent="center" flexWrap="wrap">
+            <Link component={RouterLink} to="/privacy" sx={{ fontSize: 13, color: "text.secondary" }}>
+              Privacy
+            </Link>
+            <Link component={RouterLink} to="/register" sx={{ fontSize: 13, color: "text.secondary" }}>
+              Create an account
+            </Link>
+            <Link component={RouterLink} to="/login" sx={{ fontSize: 13, color: "text.secondary" }}>
+              Sign in
+            </Link>
+          </Stack>
         </Box>
       </Container>
     </Box>

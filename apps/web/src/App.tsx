@@ -30,6 +30,7 @@ const Profile = lazy(() => import("./pages/Profile"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Search = lazy(() => import("./pages/Search"));
+const Privacy = lazy(() => import("./pages/Privacy"));
 
 function Booting() {
   return (
@@ -62,6 +63,8 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
       <Route path="/recover" element={<Recovery />} />
+      {/* Public: a privacy policy behind a login is not a privacy policy. */}
+      <Route path="/privacy" element={<Privacy />} />
 
       <Route element={<RequireAuth><Shell /></RequireAuth>}>
         <Route path="/home" element={<Feed />} />

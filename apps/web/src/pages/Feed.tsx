@@ -12,6 +12,7 @@ import { useToast } from "../lib/toast";
 import PostCard, { type FeedPost } from "../components/PostCard";
 import PageHeader from "../components/PageHeader";
 import { usePageMeta } from "../lib/meta";
+import { prepareImage } from "../lib/image";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import CloseIcon from "@mui/icons-material/Close";
 import { levelForXp } from "@createsphere/shared-config";
@@ -71,12 +72,19 @@ export default function Feed() {
     setUploading(true);
     try {
       for (const file of chosen) {
-        if (file.size > MAX_UPLOAD_BYTES) {
-          notify(`${file.name} is larger than 5 MB`, "error");
+        /**
+         * Prepare before measuring: a phone photo is routinely 4–8 MB, and re-encoding strips its EXIF (which
+         * includes GPS coordinates) and usually drops it to a few hundred KB. Checking the original size first
+         * would reject photos that are perfectly within limits once prepared.
+         */
+        const prepared = await prepareImage(file);
+        if (prepared.size > MAX_UPLOAD_BYTES) {
+          notify(`${file.name} is larger than 5 MB even after resizing`, "error");
           continue;
         }
         try {
-          const res = (await api.uploadMedia(file, { purpose: "post", fileName: file.name })) as { id: string; url: string };
+          const upload = new File([prepared], file.name.replace(/\.\w+$/, "") + (prepared.type === "image/webp" ? ".webp" : file.name.match(/\.\w+$/)?.[0] ?? ""), { type: prepared.type });
+          const res = (await api.uploadMedia(upload, { purpose: "post", fileName: upload.name })) as { id: string; url: string };
           setAttachments((prev) => [...prev, { id: res.id, url: res.url, name: file.name }]);
         } catch (err) {
           notify(`${file.name}: ${errorMessage(err)}`, "error");
@@ -266,7 +274,7 @@ export default function Feed() {
                 />
               </Button>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                Up to 4 · 5 MB each · JPEG, PNG, GIF, WebP, AVIF, PDF
+                Up to 4 · resized to 2048 px and stripped of location data · JPEG, PNG, GIF, WebP, AVIF, PDF
               </Typography>
             </Stack>
           </Stack>

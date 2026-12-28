@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import { Link as RouterLink, useParams } from "react-router-dom";
 import {
-  Avatar, Box, Card, Chip, Grid, LinearProgress, Skeleton, Stack, Tab, Tabs, Typography,
+  Avatar, Box, Button, Card, Chip, Grid, LinearProgress, Link, Skeleton, Stack, Tab, Tabs, Typography,
 } from "@mui/material";
 import { useState } from "react";
 import LockIcon from "@mui/icons-material/Lock";
-import { api } from "../lib/api";
+import DownloadIcon from "@mui/icons-material/Download";
+import { api, errorMessage } from "../lib/api";
+import { useToast } from "../lib/toast";
 import { useAuth } from "../lib/auth";
 import { LEVELS, levelForXp } from "@createsphere/shared-config";
 import SecurityPanel from "../components/SecurityPanel";
@@ -26,6 +28,32 @@ interface Rewards {
 }
 
 export default function Profile() {
+  const [exporting, setExporting] = useState(false);
+  const { notify } = useToast();
+
+  /**
+   * Exports are generated in the browser from the API response rather than streamed as a file, so the member can
+   * see exactly what was returned. A Blob download also works on mobile Safari, which a `window.open` of a JSON
+   * endpoint often does not.
+   */
+  async function downloadMyData() {
+    setExporting(true);
+    try {
+      const data = (await api.exportMyData()) as Record<string, unknown>;
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `createsphere-export-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      notify(errorMessage(e), "error");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const { username } = useParams();
   const { me } = useAuth();
   const [tab, setTab] = useState(0);
@@ -94,6 +122,28 @@ export default function Profile() {
           <LinearProgress variant="determinate" value={Math.min(100, pct)} sx={{ height: 7, borderRadius: 99 }} />
         </Box>
       </Card>
+
+      {isMe && (
+        <Card sx={{ p: 2.5, mb: 2.5 }}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "center" }}>
+            <Box sx={{ flex: 1 }}>
+              <Typography sx={{ fontWeight: 700 }}>Your data</Typography>
+              <Typography sx={{ fontSize: 13.5, color: "text.secondary" }}>
+                Download everything we hold about you as a single JSON file, or read the{" "}
+                <Link component={RouterLink} to="/privacy" sx={{ fontWeight: 600 }}>privacy policy</Link>.
+              </Typography>
+            </Box>
+            <Button
+              variant="outlined"
+              startIcon={<DownloadIcon />}
+              disabled={exporting}
+              onClick={() => void downloadMyData()}
+            >
+              {exporting ? "Preparing…" : "Download my data"}
+            </Button>
+          </Stack>
+        </Card>
+      )}
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, minHeight: 36 }}>
         <Tab label="Achievements" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />

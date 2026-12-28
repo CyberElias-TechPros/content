@@ -197,3 +197,28 @@ describe("search input handling", () => {
     expect(escapeLike("c:\\path")).toBe("c:\\\\path");
   });
 });
+
+describe("image resizing arithmetic", () => {
+  // This is the maths behind stripping EXIF and cutting bytes; wrong here means every photo is distorted.
+  it("scales the longest edge down to the limit and keeps the aspect ratio", async () => {
+    const { fitWithin } = await import("@createsphere/shared-config");
+    expect(fitWithin(4000, 3000, 2048)).toEqual({ width: 2048, height: 1536 });
+    expect(fitWithin(3000, 4000, 2048)).toEqual({ width: 1536, height: 2048 });
+  });
+
+  it("leaves an image that already fits untouched", async () => {
+    const { fitWithin } = await import("@createsphere/shared-config");
+    expect(fitWithin(800, 600, 2048)).toEqual({ width: 800, height: 600 });
+  });
+
+  it("never produces a zero dimension for an extreme panorama", async () => {
+    const { fitWithin } = await import("@createsphere/shared-config");
+    expect(fitWithin(20000, 10, 2048)).toEqual({ width: 2048, height: 1 });
+  });
+
+  it("returns zeros for nonsense input rather than NaN dimensions", async () => {
+    const { fitWithin } = await import("@createsphere/shared-config");
+    expect(fitWithin(0, 100, 2048)).toEqual({ width: 0, height: 0 });
+    expect(fitWithin(Number.NaN, 100, 2048)).toEqual({ width: 0, height: 0 });
+  });
+});

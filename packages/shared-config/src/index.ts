@@ -90,3 +90,20 @@ export const SEED_COMMUNITIES = [
   { name: "Gaming", slug: "gaming", category: "Entertainment", description: "Puzzles, competitions and casual games." },
   { name: "Knowledge Exchange", slug: "knowledge-exchange", category: "Learning", description: "Tutorials, questions and resources." },
 ] as const;
+
+/**
+ * Scales an image down to fit inside a maximum edge, preserving aspect ratio.
+ *
+ * Lives here (rather than in the web client) so it can be unit-tested without a browser: it is the arithmetic
+ * behind both EXIF stripping and byte reduction on upload, and getting it wrong either distorts every photo or
+ * fails to shrink anything.
+ */
+export function fitWithin(width: number, height: number, maxEdge: number): { width: number; height: number } {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return { width: 0, height: 0 };
+  }
+  const longest = Math.max(width, height);
+  if (longest <= maxEdge) return { width: Math.round(width), height: Math.round(height) };
+  const scale = maxEdge / longest;
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}

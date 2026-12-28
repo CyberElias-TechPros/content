@@ -86,6 +86,79 @@ userRoutes.post("/users/me/onboarding", async (ctx) => {
   return ok(ctx, { completed: true, reward });
 });
 
+
+/**
+ * Everything we hold about the signed-in member, as one JSON file.
+ *
+ * This is the promise a privacy policy makes, so it has to exist before the policy is published — otherwise the
+ * policy is fiction. Two rules shape it:
+ *
+ *  - **Own data only.** Every query is scoped by `user.id`. Nothing here takes an id from the client.
+ *  - **Include the derived things too**, not just the obvious profile row: XP and coin ledger, lesson progress,
+ *    game results, notifications, reports they filed, and the metadata of media they uploaded (not the bytes —
+ *    the export is a JSON document, and a 100 MB zip is a different feature).
+ *
+ * Deliberately excluded: other people's content about them (someone else's reply quoting you), and moderation
+ * notes — an export must not become a way to read the moderation log.
+ */
+userRoutes.get("/users/me/export", async (ctx) => {
+  const auth = requireUser(ctx);
+  const uid = auth.id;
+
+  const [
+    account, profile, interests, communities, posts, comments, reactions, bookmarks,
+    xpLedger, coinLedger, lessons, gameResults, studioProjects, media, notifications, reportsFiled, sessions,
+  ] = await Promise.all([
+    queryOne(ctx.env,
+      `SELECT u.id, u.email, u.username, u.role, u.created_at, u.updated_at, u.timezone, u.locale,
+              u.account_status, u.primary_auth, u.has_password,
+              COALESCE(up.total_xp, 0) AS total_xp,
+              COALESCE(up.current_level, 1) AS current_level,
+              COALESCE(up.current_streak, 0) AS current_streak,
+              COALESCE(up.longest_streak, 0) AS longest_streak,
+              COALESCE(cb.balance, 0) AS coins,
+              COALESCE(rc.balance, 0) AS credits,
+              COALESCE(rs.score, 0) AS reputation
+         FROM users u
+         LEFT JOIN user_progress up ON up.user_id = u.id
+         LEFT JOIN coin_balances cb ON cb.user_id = u.id
+         LEFT JOIN credit_balances rc ON rc.user_id = u.id
+         LEFT JOIN reputation_scores rs ON rs.user_id = u.id
+        WHERE u.id = ?`, [uid]),
+    queryOne(ctx.env, `SELECT display_name, bio, avatar_key, country_code, visibility, created_at FROM profiles WHERE user_id = ?`, [uid]),
+    queryAll(ctx.env, `SELECT c.name, c.slug, ui.weight, ui.created_at FROM user_interests ui JOIN categories c ON c.id = ui.category_id WHERE ui.user_id = ?`, [uid]),
+    queryAll(ctx.env, `SELECT c.name, c.slug, cm.role, cm.status, cm.joined_at FROM community_members cm JOIN communities c ON c.id = cm.community_id WHERE cm.user_id = ?`, [uid]),
+    queryAll(ctx.env, `SELECT id, community_id, title, body, status, created_at, updated_at FROM posts WHERE author_id = ? ORDER BY created_at DESC LIMIT 2000`, [uid]),
+    queryAll(ctx.env, `SELECT id, post_id, body, status, created_at FROM comments WHERE author_id = ? ORDER BY created_at DESC LIMIT 2000`, [uid]),
+    queryAll(ctx.env, `SELECT target_type, target_id, reaction, created_at FROM reactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 2000`, [uid]),
+    queryAll(ctx.env, `SELECT target_type, target_id, created_at FROM bookmarks WHERE user_id = ? ORDER BY created_at DESC LIMIT 2000`, [uid]),
+    queryAll(ctx.env, `SELECT event_type, source_type, source_id, xp_amount, created_at FROM xp_events WHERE user_id = ? ORDER BY created_at DESC LIMIT 2000`, [uid]),
+    queryAll(ctx.env, `SELECT amount, reason, reference_type, reference_id, created_at FROM coin_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 2000`, [uid]),
+    queryAll(ctx.env, `SELECT lesson_id, status, completed_at FROM lesson_progress WHERE user_id = ? ORDER BY completed_at DESC LIMIT 2000`, [uid]),
+    queryAll(ctx.env, `SELECT game_id, score, duration_seconds, verification_status, created_at FROM game_results WHERE user_id = ? ORDER BY created_at DESC LIMIT 2000`, [uid]),
+    queryAll(ctx.env, `SELECT id, title, status, progress_percent, created_at, updated_at, completed_at FROM studio_projects WHERE user_id = ? ORDER BY created_at DESC LIMIT 500`, [uid]),
+    queryAll(ctx.env, `SELECT id, purpose, content_type, byte_size, created_at, deleted_at FROM media_objects WHERE owner_id = ? ORDER BY created_at DESC LIMIT 500`, [uid]),
+    queryAll(ctx.env, `SELECT type, title, body, read_at, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1000`, [uid]),
+    queryAll(ctx.env, `SELECT target_type, target_id, reason, status, created_at FROM reports WHERE reporter_id = ? ORDER BY created_at DESC LIMIT 500`, [uid]),
+    queryAll(ctx.env, `SELECT id, created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 50`, [uid]),
+  ]);
+
+  return ok(ctx, {
+    exportedAt: nowIso(),
+    formatVersion: 1,
+    note: "This is everything CreateSphere holds that is attributable to you. Media bytes are not included — only their metadata.",
+    account, profile, interests, communities, posts, comments, reactions, bookmarks,
+    progression: { xpEvents: xpLedger, coinTransactions: coinLedger },
+    learning: { lessons },
+    games: { results: gameResults },
+    studio: { projects: studioProjects },
+    media: { objects: media },
+    notifications,
+    reportsFiled,
+    sessions,
+  });
+});
+
 userRoutes.get("/users/:username", async (ctx) => {
   const row = await queryOne<Record<string, unknown>>(ctx.env,
     `SELECT u.id, u.username, u.created_at, p.display_name, p.bio, p.avatar_key, p.cover_key,

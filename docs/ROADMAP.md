@@ -7,16 +7,16 @@ Measured from the repository, not from memory:
 
 | Metric | Count |
 |---|---|
-| API routes | 90 |
+| API routes | 91 |
 | OpenAPI operations | 86 |
 | Web pages | 20 |
 | Migrations | 17 |
 | Tables | 83 |
-| Unit tests | 75 |
+| Unit tests | 79 |
 | E2E checks (synthetic auth + real HTTP) | 132 |
 | Docs | 11 |
 | Unresolved issues | 17 (see §W) |
-| Tracked items | **412** — 183 done · 192 pending · 1 next · 16 partial · 15 blocked on you · 3 decisions · 5 rejected |
+| Tracked items | **416** — 190 done · 190 pending · 1 next · 17 partial · 15 blocked on you · 3 decisions · 5 rejected |
 
 Run `npm run stats` after any big change; it regenerates the numbers above so this table cannot quietly rot.
 Cross-check against the running Worker: `/api/v1/openapi` reports 80 paths / 86 operations, generated from the
@@ -54,17 +54,17 @@ portability audit, CI, or a written verification step. Work that "seems fine" is
 
 ## NOW — the next actions, in order
 
-Latest pass: FTS5 search with proven triggers, per-page metadata, the accessibility floor, a deploy smoke script
-(`npm run smoke`) and the free-service catalogue. Remaining highest-value unblocked items:
+Latest pass: EXIF stripping with tested resize arithmetic, `GET /users/me/export` with a download button, and a
+public privacy policy that states its own gaps. Remaining highest-value unblocked items:
 
 1. `[>]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
-2. `[ ]` **MDI-05.5** EXIF stripping — a phone photo currently keeps its GPS coordinates.
-3. `[ ]` **LEG-01.1** Privacy policy and `GET /users/me/export`, because a public launch needs both.
-4. `[ ]` **WEB-03.1** Form labels and error association across the app.
-5. `[ ]` **DSC-02.5** Extend the FTS index to resources, courses and communities.
-6. `[ ]` **MOD-04.3** Badge the pending-review count in admin navigation.
-7. `[ ]` **DEP-07.1** `scripts/backup.mjs` plus a restore drill — untested backups are not backups.
-8. `[ ]` **FND-02.3** Playwright, so browser behaviour stops being the untested layer.
+2. `[ ]` **DEP-07.1** `scripts/backup.mjs` plus a restore drill — untested backups are not backups.
+3. `[ ]` **WEB-03.1** Form labels and error association across the app.
+4. `[ ]` **DSC-02.5** Extend the FTS index to resources, courses and communities.
+5. `[ ]` **MOD-04.3** Badge the pending-review count in admin navigation.
+6. `[ ]` **FND-02.3** Playwright, so browser behaviour stops being the untested layer.
+7. `[ ]` **LEG-01.6** Legal review of the privacy policy.
+8. `[ ]` **SEC-05.2** Turnstile on the signup paths once keys exist.
 
 **Blocked on you (cannot start without):** domain (§DEP-01), D1 id (§DEP-02), R2 bucket confirm (§DEP-03),
 `SESSION_SECRET` (§DEP-04), Turnstile keys (§TRU-01).
@@ -235,7 +235,9 @@ Latest pass: FTS5 search with proven triggers, per-page metadata, the accessibil
 - `[ ]` 05.2 Avatar upload in profile settings
 - `[ ]` 05.3 Community banner/icon upload
 - `[ ]` 05.4 `GET /media/me/usage` surfaced in profile ("x of 100 MB used")
-- `[ ]` 05.5 **EXIF stripping** — client-side canvas re-encode; a phone photo currently keeps GPS coordinates
+- `[x]` 05.5 **EXIF stripping** — client-side canvas re-encode to a 2048 px edge; also cuts bytes per view
+- `[x]` 05.5.b `fitWithin()` unit-tested, including extreme panoramas and nonsense input
+- `[ ]` 05.5.c Server-side stripping for clients that skip the client pass (needs an image library or a transform)
 - `[ ]` 05.6 Signed URLs for private-group media before any private attachment ships (issue §W-06)
 
 ---
@@ -589,12 +591,13 @@ Latest pass: FTS5 search with proven triggers, per-page metadata, the accessibil
 
 # §T — Legal, privacy & policy
 
-**LEG-01** — `[ ]` **no legal pages exist; this blocks a public launch**
-- `[ ]` 01.1 Privacy policy — what is stored, why, for how long, and how to delete it
+**LEG-01** — `[~]` **draft policy exists and is honest about its gaps; legal review still pending**
+- `[x]` 01.1 Privacy policy at `/privacy`, public, describing only what the code does
 - `[ ]` 01.2 Terms of service, including a moderation clause and content licence
-- `[ ]` 01.3 Cookie notice — minimal, since only a session cookie is set (say so plainly)
-- `[ ]` 01.4 Data export: `GET /users/me/export` returning JSON of everything we hold
-- `[ ]` 01.5 Account deletion that actually cascades and is verifiable
+- `[x]` 01.3 Cookie notice — the policy states there is exactly one cookie and why there is no consent banner
+- `[x]` 01.4 Data export: `GET /users/me/export` + a download button in the profile, e2e-verified for scope
+- `[ ]` 01.5 Self-serve account deletion with a purge job — today it is by request, and the policy says so
+- `[ ]` 01.6 Legal review before the policy stops calling itself a draft
 - `[ ]` 01.6 Age policy — decide the minimum age and state it at signup
 - `[ ]` 01.7 Public moderation policy + takedown contact
 - `[ ]` 01.8 Confirm the jurisdiction-appropriate requirements before beta

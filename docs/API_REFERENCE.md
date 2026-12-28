@@ -331,6 +331,9 @@ Nothing is deleted silently.
   `application/x-www-form-urlencoded`, `text/plain`) are still rejected there, because those are the types an
   HTML form can send cross-origin *without* a preflight. Everything accepted still triggers a CORS preflight,
   so the CSRF property is preserved.
+- **Images are re-encoded in the browser before upload.** A canvas pass to a 2048 px edge drops EXIF — including
+  GPS coordinates — and typically cuts a phone photo from several MB to a few hundred KB. The server cannot do
+  this without an image library, so a client that skips the step uploads unstripped bytes; that is a known gap.
 - **The type is derived from the bytes.** JPEG, PNG, GIF, WebP, AVIF and PDF have magic-byte signatures;
   a zip or ELF claiming `image/png` returns `400`. The declared `Content-Type` is not trusted.
 - **5 MB per file, 100 MB per member, 8 GB platform total.** The platform and member ceilings fail closed
@@ -437,6 +440,22 @@ Proven end to end: an insert is searchable immediately, an update drops the old 
 
 Ranking quality is still basic: `bm25()` with no field weighting, no synonym expansion, and no highlighting in the
 UI (snippets are returned as plain text deliberately, so nothing can be injected into the DOM).
+
+---
+
+## 16f. Your data
+
+`GET /users/me/export` — full session. Returns everything attributable to the caller as one JSON document:
+account (identity, XP, level, streak, coins, credits, reputation), profile, interests, communities, up to 2,000
+posts, comments, reactions and bookmarks, the XP and coin ledgers, lesson progress, game results, studio projects,
+upload metadata, notifications, reports filed, and sessions. `formatVersion: 1` and `exportedAt` are included so a
+support request can be answered against a specific export.
+
+Deliberately **not** included: other people's content, moderation notes about the member, password hashes, and
+media bytes (metadata only — a 100 MB archive is a different feature).
+
+The policy that promises this is at `/privacy`, reachable without signing in, and describes only what the code
+actually does — including the gap that full account deletion is by request rather than self-serve.
 
 ---
 
