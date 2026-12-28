@@ -224,7 +224,7 @@ export default function PostDetail() {
 
       <Card sx={{ p: 2.5 }}>
         <Typography sx={{ fontWeight: 700, mb: 1.5, fontSize: 15 }}>Add a reply</Typography>
-        <TextField multiline minRows={3} fullWidth placeholder="Be specific. Add what you tried." value={reply} onChange={(e) => setReply(e.target.value)} />
+        <TextField multiline minRows={3} fullWidth label="Your reply" placeholder="Be specific. Add what you tried." value={reply} onChange={(e) => setReply(e.target.value)} />
         <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1.5 }}>
           <Button variant="contained" onClick={postReply} disabled={busy || reply.trim().length === 0}>
             {busy ? <CircularProgress size={18} color="inherit" /> : "Reply"}

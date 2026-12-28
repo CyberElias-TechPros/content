@@ -14,9 +14,9 @@ Measured from the repository, not from memory:
 | Tables | 83 |
 | Unit tests | 79 |
 | E2E checks (synthetic auth + real HTTP) | 132 |
-| Docs | 12 |
+| Docs | 13 |
 | Unresolved issues | 17 (see §W) |
-| Tracked items | **421** — 200 done · 186 pending · 1 next · 17 partial · 16 blocked on you · 3 decisions · 5 rejected |
+| Tracked items | **429** — 214 done · 177 pending · 1 next · 17 partial · 17 blocked on you · 3 decisions · 5 rejected |
 
 Run `npm run stats` after any big change; it regenerates the numbers above so this table cannot quietly rot.
 Cross-check against the running Worker: `/api/v1/openapi` reports 80 paths / 86 operations, generated from the
@@ -54,17 +54,17 @@ portability audit, CI, or a written verification step. Work that "seems fine" is
 
 ## NOW — the next actions, in order
 
-Latest pass: a schema-aware SQL audit (now a CI gate), database instrumentation with the first real measurements,
-and a backup script whose restore drill found a bug that would have surfaced on the worst possible day.
+Latest pass: the integration suites moved into the repo and into CI, search gained the other three content types,
+an accessibility gate, and a moderation badge with a failing test fixed twice before it passed.
 
-1. `[>]` **WEB-03.1** Form labels and error association across the app.
-2. `[ ]` **DSC-02.5** Extend the FTS index to resources, courses and communities.
-3. `[ ]` **MOD-04.3** Badge the pending-review count in admin navigation.
-4. `[ ]` **FND-02.3** Playwright, so browser behaviour stops being the untested layer.
-5. `[ ]` **SEC-05.2** Turnstile on the signup paths once keys exist.
-6. `[ ]` **DEP-05.1** `wrangler.toml` staging and production environment blocks.
-7. `[ ]` **LEG-01.6** Legal review of the privacy policy.
-8. `[ ]` **ADM-02.2** Ledger viewer, so a member can be shown where their XP came from.
+1. `[>]` **FND-02.4** Playwright, so canvas, motion and focus order stop being the untested layer.
+2. `[ ]` **WEB-03.2** The manual keyboard pass in `docs/A11Y.md` — ten minutes, finds more than the linter.
+3. `[ ]` **SEC-05.2** Turnstile on signup once keys exist.
+4. `[ ]` **DEP-05.1** `wrangler.toml` staging and production blocks.
+5. `[ ]` **LEG-01.6** Legal review of the privacy policy.
+6. `[ ]` **ADM-02.2** Ledger viewer, so a member can see where their XP came from.
+7. `[ ]` **MOD-04.4** Report triage filters (oldest first, by type).
+8. `[ ]` **LEA-03.2** Course progress bar on the courses index.
 
 **Blocked on you (cannot start without):** domain (§DEP-01), D1 id (§DEP-02), R2 bucket confirm (§DEP-03),
 `SESSION_SECRET` (§DEP-04), Turnstile keys (§TRU-01).
@@ -92,14 +92,17 @@ and a backup script whose restore drill found a bug that would have surfaced on 
 - `[ ]` 01.5 Single `npm run dev` that starts API + web together (concurrently), so local setup is one command
 - `[ ]` 01.6 `npm run reset:local` that drops and re-applies local migrations + seed
 
-**FND-02 Continuous integration** — `[x]`
+**FND-02 Continuous integration** — `[x]` (unit + integration + three audits)
 - `[x]` 02.1 `.github/workflows/ci.yml`: install → audit → typecheck → test → build → migrate → seed idempotency
-- `[x]` 02.2 Portability audit runs as a CI gate
+- `[x]` 02.2 Portability audit runs as a CI gate, and so does the accessibility audit
+- `[x]` 02.2b **`integration` job**: boots a real Worker on a real D1 and runs nine suites (170 checks)
+- `[x]` 02.2c The suites live in `scripts/e2e/` and resolve their own paths — laptops and runners agree
 - `[ ]` 02.3.a Create `playwright.config.ts` with a `webServer` block for API + web
 - `[ ]` 02.3.b First smoke spec: landing loads, login renders
 - `[ ]` 02.3.c Upload traces on failure
 - `[ ]` 02.4 `npm audit --omit=dev` as a non-blocking report, blocking on critical
 - `[ ]` 02.5 Deploy job behind manual approval (never on push to main)
+- `[ ]` 02.6 `npm audit` gate: report everything, block on critical
 
 **FND-03 Portability audit** — `[x]`
 - `[x]` 03.0b `npm run audit:sql` compiles all 314 static statements against the real schema in CI
@@ -327,12 +330,13 @@ and a backup script whose restore drill found a bug that would have surfaced on 
 - `[x]` 01.3 Debounced (350 ms) so a word is one request, not nine; shareable `?q=` URL
 - `[x]` 01.4 Private groups excluded by name **and** description, proven by an e2e against a real Worker
 
-**DSC-02 FTS5** — `[~]`
+**DSC-02 FTS5** — `[x]`
 - `[x]` 02.1 `posts_fts` as FTS5 external content, porter stemming — terms only, so it cannot double storage
 - `[x]` 02.2 All three triggers, proven over HTTP: insert searchable at once, update drops the old term
 - `[x]` 02.3 Every token quoted and internal quotes doubled, so `C++`, `foo-bar`, `NEAR(a b)` are searched for, not parsed
 - `[x]` 02.4 `bm25()` ranking; snippets returned as plain text
-- `[ ]` 02.5 Resources, courses and communities still use `LIKE` — extend the index to them
+- `[x]` 02.5 Resources, courses and communities indexed too (migration 0019); all four share one implementation
+- `[x]` 02.5b Proved by `e2e-search-sections.mjs`: cross-content matches, snippets, honest zero-state
 - `[ ]` 02.6 Highlight matched terms in the UI (safe multi-node rendering, not `innerHTML`)
 
 **DSC-03** — `[ ]`
@@ -376,7 +380,8 @@ and a backup script whose restore drill found a bug that would have surfaced on 
 **MOD-04 Pending posts UI** — `[x]`
 - `[x]` 04.1 `GET /admin/posts/pending` + admin tab, oldest first
 - `[x]` 04.2 Approve / reject, audited; reject keeps the text for an appeal
-- `[ ]` 04.3 Badge the count in admin nav so it cannot be ignored
+- `[x]` 04.3 `GET /admin/queue` + a live badge in the account menu; proven by `e2e-admin-queue.mjs`
+- `[x]` 04.3b Reports the oldest wait, not only the count — the longest wait is the member about to leave
 - `[ ]` 04.4 Notify the author when their post is published or rejected
 
 ---
@@ -434,12 +439,13 @@ and a backup script whose restore drill found a bug that would have surfaced on 
 - `[ ]` 02.3 Purposeful empty states with a next action ("No posts yet — be the first")
 - `[ ]` 02.4 Per-section error states with retry, not a global toast
 
-**WEB-03 Accessibility** — `[~]`
+**WEB-03 Accessibility** — `[~]` (static gate in CI; nothing visual has been checked)
 - `[x]` 03.0 Skip-to-content link, `<header>`/`<main>` landmarks, route-change announcement for screen readers
-- `[ ]` 03.1 Labels on every form control; `aria-describedby` for errors
-- `[ ]` 03.2 Visible focus rings; keyboard reachability for menus and dialogs
-- `[ ]` 03.3 Contrast check to WCAG AA
-- `[ ]` 03.4 Route changes announced to screen readers; skip-to-content link
+- `[x]` 03.1 `npm run audit:a11y` — no icon-only button without a name, no field without a label; **gates CI**
+- `[x]` 03.1b Three real findings fixed: recovery-code copy, lesson exercise box, reply composer
+- `[x]` 03.1c The audit had the bug it hunts — it read attributes as children, so every icon-only button passed
+- `[ ]` 03.2 The manual keyboard pass listed in `docs/A11Y.md` — **not done**
+- `[ ]` 03.3 Contrast check to WCAG AA — needs a browser or a human with a colour picker
 - `[ ]` 03.5 Axe run in CI once Playwright exists
 
 **WEB-04 Resilience** — `[~]`

@@ -103,6 +103,38 @@ adminRoutes.patch("/admin/flags/:key", async (ctx) => {
  * Returns pending posts with the author and community attached, because a moderator deciding on content without
  * knowing who wrote it and where it was posted is deciding blind.
  */
+/**
+ * How much is waiting for review, in one number.
+ *
+ * Added because the queue existed but nothing announced it: a moderator had to *remember* to open the admin page.
+ * With no badge, a week-old report looks the same as a quiet morning, and the community's first impression of a
+ * new post is silence. One cheap read, so it can poll.
+ */
+adminRoutes.get("/admin/queue", async (ctx) => {
+  await requireAdmin(ctx);
+  const row = await queryOne<{ posts: number; communities: number; resources: number }>(ctx.env,
+    `SELECT
+       (SELECT COUNT(*) FROM posts
+         WHERE status = 'pending_review')                                                 AS posts,
+       (SELECT COUNT(*) FROM communities
+         WHERE status = 'pending_review' AND deleted_at IS NULL)                          AS communities,
+       (SELECT COUNT(*) FROM resources
+         WHERE status = 'pending_review')                                                 AS resources`);
+  const posts = row?.posts ?? 0;
+  const communities = row?.communities ?? 0;
+  const resources = row?.resources ?? 0;
+  return ok(ctx, {
+    posts,
+    communities,
+    resources,
+    total: posts + communities + resources,
+    // Oldest first matters: the person who waited longest is the one about to give up.
+    oldestWaitingSince: (await queryOne<{ at: string | null }>(ctx.env,
+      // Posts have no deleted_at: removal is a status, not a soft delete. The audit caught this before the API did.
+      `SELECT MIN(created_at) AS at FROM posts WHERE status = 'pending_review'`))?.at ?? null,
+  });
+}, false);
+
 adminRoutes.get("/admin/posts/pending", async (ctx) => {
   requireAdmin(ctx);
   const limit = Math.min(Number(ctx.url.searchParams.get("limit") ?? 25) || 25, 50);

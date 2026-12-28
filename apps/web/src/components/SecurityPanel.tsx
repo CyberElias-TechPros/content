@@ -333,10 +333,16 @@ export default function SecurityPanel() {
               >
                 {code}
                 <Tooltip title="Copy">
-                  <IconButton size="small" onClick={() => {
-                    void navigator.clipboard.writeText(code);
-                    notify("Code copied", "success");
-                  }}>
+                  <IconButton
+                    size="small"
+                    // The Tooltip above says "Copy" on hover, but a tooltip is not an accessible name: it is
+                    // missing for touch and screen-reader users, who never get a hover.
+                    aria-label="Copy recovery codes"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(code);
+                      notify("Code copied", "success");
+                    }}
+                  >
                     <ContentCopyIcon fontSize="inherit" />
                   </IconButton>
                 </Tooltip>

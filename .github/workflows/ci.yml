@@ -29,6 +29,9 @@ jobs:
       - name: SQL audit (every statement compiles against the migrations)
         run: npm run audit:sql
 
+      - name: Accessibility audit (no icon-only button without a name)
+        run: npm run audit:a11y
+
       - name: Typecheck (all workspaces)
         run: npm run typecheck
 

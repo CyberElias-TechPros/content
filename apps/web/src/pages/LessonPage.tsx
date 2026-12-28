@@ -176,6 +176,9 @@ export default function LessonPage() {
             <Typography sx={{ fontSize: 14.5, color: "text.secondary", mb: 1.5 }}>{lesson.exercise_prompt}</Typography>
             <TextField
               multiline minRows={4} fullWidth
+              // A placeholder is not a label: it vanishes as soon as someone types, taking the field's purpose
+              // with it — and screen readers may skip it entirely.
+              label="Your answer"
               placeholder="Write your answer here. It's saved with your progress."
               value={exercise}
               onChange={(e) => setExercise(e.target.value)}

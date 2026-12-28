@@ -46,6 +46,16 @@ export default function Shell() {
     refetchInterval: 60_000,
   });
 
+  const isModerator = me?.role === "admin" || me?.role === "moderator";
+  const { data: queue } = useQuery({
+    queryKey: ["admin", "queue"],
+    queryFn: () => api.adminQueue() as Promise<{ total: number }>,
+    // Only ask when the answer is allowed; a member requesting this would get a 403 every minute.
+    enabled: isModerator,
+    refetchInterval: 120_000,
+  });
+  const queueTotal = queue?.total ?? 0;
+
   const totalXp = me?.total_xp ?? 0;
   const info = levelForXp(totalXp);
   const current = LEVELS.find((l) => l.level === info.level)!;
@@ -149,8 +159,20 @@ export default function Shell() {
             </IconButton>
             <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
               <MenuItem onClick={() => { setAnchor(null); navigate("/profile"); }}><PersonIcon fontSize="small" sx={{ mr: 1 }} /> My profile</MenuItem>
-              {(me?.role === "admin" || me?.role === "moderator") && (
-                <MenuItem onClick={() => { setAnchor(null); navigate("/admin"); }}><ShieldIcon fontSize="small" sx={{ mr: 1 }} /> Moderation & admin</MenuItem>
+              {isModerator && (
+                <MenuItem onClick={() => { setAnchor(null); navigate("/admin"); }}>
+                  {/* The number, not just the door. A queue nobody is reminded of is a queue that grows, and a
+                      new member's first post sitting in it for a week is why they never come back. */}
+                  <Badge badgeContent={queueTotal} color="error" max={99} sx={{ mr: 1 }}>
+                    <ShieldIcon fontSize="small" />
+                  </Badge>
+                  Moderation & admin
+                  {queueTotal > 0 && (
+                    <Typography component="span" sx={{ ml: 1, fontSize: 13, color: "text.secondary" }}>
+                      {queueTotal} waiting
+                    </Typography>
+                  )}
+                </MenuItem>
               )}
               <Divider />
               <MenuItem onClick={async () => { setAnchor(null); await logout(); navigate("/"); }}>
