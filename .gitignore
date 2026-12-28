@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env
+.env.local
+*.log
+.DS_Store
+coverage/
+build/
+out/
+.vercel/
+*.tsbuildinfo
+
+# Database dumps: never commit these (they contain real member data)
+backups/

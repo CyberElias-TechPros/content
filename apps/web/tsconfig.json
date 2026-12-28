@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@createsphere/types": ["../../packages/types/src"],
+      "@createsphere/validation": ["../../packages/validation/src"],
+      "@createsphere/shared-config": ["../../packages/shared-config/src"],
+      "@createsphere/api-client": ["../../packages/api-client/src"],
+      "@createsphere/ui": ["../../packages/ui/src"],
+      "@createsphere/game-engine": ["../../packages/game-engine/src"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

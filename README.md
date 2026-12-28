@@ -1,5 +1,24 @@
 # content
 content
+
+> **This file is the original concept document — the source material, kept intact.**
+> The implementation lives in the repo and is documented separately:
+>
+> | Document | What it covers |
+> |---|---|
+> | [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Phase map, what is built vs. not, risk register |
+> | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module boundaries, data model, request lifecycle |
+> | [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) | Every endpoint, envelope, error code, rate limit |
+> | [`docs/AUTH.md`](docs/AUTH.md) | Passkeys, passwords, and offline account recovery |
+> | [`docs/ZERO_COST_STACK.md`](docs/ZERO_COST_STACK.md) | Verified free-tier limits and what was rejected |
+| [`docs/PORTABILITY.md`](docs/PORTABILITY.md) | How coupled we are to Cloudflare, measured, and the exit path per layer |
+| [`docs/STACK_DECISIONS.md`](docs/STACK_DECISIONS.md) | Evaluation of the proposed alternative stack (Neon, Better Auth, B2, PostHog) with evidence |
+| [`docs/CAPACITY.md`](docs/CAPACITY.md) | How many members $0 supports, what caching really saves, and the degradation ladder |
+| [`docs/LAUNCH_PLAN.md`](docs/LAUNCH_PLAN.md) | **The $0 launch plan** — surface-by-surface readiness, blockers, gates, tripwire |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | **Every action to launch** — hierarchical backlog with live status, next-up queue, issue register |
+| [`docs/FREE_SERVICE_CATALOGUE.md`](docs/FREE_SERVICE_CATALOGUE.md) | **The survey** — every free service considered, its real limit, and what happens at it |
+| [`docs/BACKUP.md`](docs/BACKUP.md) | Backup and restore drill — the free plan has no point-in-time recovery |
+
 I think there is a genuinely interesting app opportunity here, particularly if we combine **community, continuous engagement, gamification, user-generated content, AI-powered tools and advertising monetization.**
 
 But I would approach it differently from building another social media app.

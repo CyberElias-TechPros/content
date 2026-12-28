@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@createsphere/types": ["packages/types/src"],
+      "@createsphere/validation": ["packages/validation/src"],
+      "@createsphere/shared-config": ["packages/shared-config/src"],
+      "@createsphere/api-client": ["packages/api-client/src"],
+      "@createsphere/ui": ["packages/ui/src"],
+      "@createsphere/game-engine": ["packages/game-engine/src"]
+    }
+  },
+  "exclude": ["node_modules", "dist", ".wrangler"]
+}
