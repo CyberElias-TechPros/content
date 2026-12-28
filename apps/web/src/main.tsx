@@ -7,6 +7,9 @@ import { muiTheme } from "@createsphere/ui";
 import App from "./App";
 import { AuthProvider } from "./lib/auth";
 import { ToastProvider } from "./lib/toast";
+// Self-hosted Inter. Imported before any component so the @font-face rules land in the same critical stylesheet
+// as the theme's baseline, rather than arriving after first paint.
+import "./styles/fonts.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
