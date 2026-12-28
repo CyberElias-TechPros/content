@@ -492,3 +492,25 @@ import { createClient } from "@createsphere/api-client";
 const client = createClient({ baseUrl: "/api/v1" }); // same-origin: cookies just work
 const { data } = await client.feed.list({ scope: "global", limit: 20 });
 ```
+
+### Caching contract
+
+Public reads answer with a validator, so a repeat request costs headers rather than a body:
+
+```
+Cache-Control: public, max-age=0, stale-while-revalidate=30
+ETag: W/"<length>-<hash>"
+```
+
+`max-age=0` is deliberate: the browser revalidates instead of trusting a stored copy, so a member who has just
+created a community cannot be shown a list without it. `stale-while-revalidate` keeps the previous copy visible
+during that revalidation, and the `ETag` makes it a `304` with an empty body.
+
+**Any request carrying a session cookie gets `private, max-age=0, must-revalidate` instead** — never `public`. That
+rule lives in `lib/httpcache.ts` and is enforced by the response helper, not by each route, because a route that
+forgot it would be a leak rather than a slowdown. Personal endpoints (`/users/me`, notifications) stay `no-store`.
+Mutations are always `no-store`.
+
+Endpoints with the public policy: `/communities`, `/learning/courses`, `/resources`, `/search`, `/feed` (anonymous
+only), `/openapi`, `/`.
+
