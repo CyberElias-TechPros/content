@@ -25,7 +25,7 @@ Classification legend:
 | Web hosting | Cloudflare Workers static assets / Pages | **C** | Requests shared with the Workers quota below. Static asset requests are free and unlimited. |
 | API runtime | Cloudflare Workers (Free plan) | **C** | **100,000 requests/day**, 10 ms CPU/invocation, 50 subrequests/invocation. Exceeding returns error 1027 until 00:00 UTC. |
 | Database | Cloudflare D1 (Free plan) | **C** | **5M rows read/day**, **100,000 rows written/day**, 5 GB total storage, 500 MB per database, 10 databases, 50 queries per Worker invocation. |
-| Object storage | **R2 — NOT USABLE as configured** | **X (for now)** | The allowance (10 GB-month, 1M Class A, 10M Class B, egress free) is real, **but enabling R2 requires a payment method even to stay inside the free tier** — Cloudflare's billing docs put the R2 subscription behind a checkout. That asks the owner for card details, which the mandate forbids. Card-free alternative: store blobs in D1 / Durable Object SQLite (`CAPACITY.md` §7). |
+| Object storage | Cloudflare R2 — **in use** | **F** | The owner already has the free tier enabled, which is the definition of Class F: usable *because the resource exists*, not because it is free to acquire. Allowance: 10 GB-month, 1M Class A, 10M Class B, egress free. **Enabling it requires a payment method**, and Cloudflare has no hard spending cap — so the ceiling is enforced in code (`lib/storage.ts`): 8 GB platform ceiling and 100 MB per member, both below the free allowance, with uploads failing closed. |
 | Auth — primary | WebAuthn passkeys via `@simplewebauthn/server` (MIT) | **A** | No vendor, no account, no key. ECDSA verification ~1 ms. |
 | Auth — fallback | Self-implemented PBKDF2 + opaque session tokens | **A** | No vendor, but ~35 ms CPU — see §2. |
 | Email — member facing | In-app notifications only | — | **No free path exists.** Cloudflare Email Sending on Workers Free refuses any recipient that is not a verified address in your own account (`E_RECIPIENT_PLAN_RESTRICTED`); arbitrary recipients need Workers Paid. See §5. |
@@ -202,7 +202,11 @@ These look like the rows above and behave differently. Recorded so nobody re-dis
    itself sits behind a checkout that needs a card or PayPal, even if you never leave the free tier, and
    overage then bills that card while budget alerts only notify. Treat R2 as *opt-in for an owner who chooses
    to add a payment method*, never as the default. Blobs live in D1/DO SQLite until then (`CAPACITY.md` §7).
-7. **A permanent domain is not free either**, and it is load-bearing: passkeys bind to the RP ID, so migrating
+7. **R2 is Class F, so the guardrails are code, not paperwork.** Enabling it already meant a payment method;
+   there is no account-level hard stop, so `assertStorageBudget()` is the only thing between "free tier" and
+   "a bill". See `CAPACITY.md` §7 for the numbers and the ceilings.
+
+8. **A permanent domain is not free either**, and it is load-bearing: passkeys bind to the RP ID, so migrating
    from `*.workers.dev` to a real domain later invalidates every passkey on every device (`AUTH.md` §6). Decide
    the domain **before** public signups, not after.
 

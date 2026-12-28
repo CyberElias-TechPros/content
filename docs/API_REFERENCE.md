@@ -43,7 +43,7 @@ Paginated lists add `meta.nextCursor` and `meta.hasMore`. Pass `?cursor=<nextCur
 | `CONFLICT` | 409 | Duplicate email/username, already joined, stale version |
 | `RATE_LIMITED` | 429 | Rate limit hit; `Retry-After` header is set |
 | `QUOTA_EXCEEDED` | 429 | A daily budget would be exceeded |
-| `FEATURE_DISABLED` | 403 | Route exists but its flag is off |
+| `FEATURE_DISABLED` | 403 | Route exists but is unavailable on this deployment (e.g. no media binding) |
 | `DEPENDENCY_UNAVAILABLE` | 503 | Downstream binding failed (D1/R2) |
 | `INTERNAL` | 500 | Unexpected. Logged with `requestId` |
 
@@ -315,6 +315,35 @@ Nothing is deleted silently.
 
 ---
 
+## 16a. Media
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `POST` | `/media?purpose=post\|avatar\|community\|resource\|studio` | full | Raw body upload. 201 `{ id, url, contentType, byteSize, purpose }` |
+| `GET` | `/media/:id` | **none** | Public-by-link delivery. `Cache-Control: immutable`, stable `ETag`, `nosniff` + sandbox CSP |
+| `DELETE` | `/media/:id` | owner/admin | 204. Soft-deletes the row and removes the bytes |
+| `GET` | `/media/me/usage` | full | `{ usedBytes, objectCount, storageConfigured }` |
+
+### Upload rules
+
+- **Body is binary, not JSON** — the one documented exception to the JSON-only rule, and it is narrow
+  (`BINARY_UPLOAD_ROUTES` in `index.ts`). Form-submittable content types (`multipart/form-data`,
+  `application/x-www-form-urlencoded`, `text/plain`) are still rejected there, because those are the types an
+  HTML form can send cross-origin *without* a preflight. Everything accepted still triggers a CORS preflight,
+  so the CSRF property is preserved.
+- **The type is derived from the bytes.** JPEG, PNG, GIF, WebP, AVIF and PDF have magic-byte signatures;
+  a zip or ELF claiming `image/png` returns `400`. The declared `Content-Type` is not trusted.
+- **5 MB per file, 100 MB per member, 8 GB platform total.** The platform and member ceilings fail closed
+  with `QUOTA_EXCEEDED` *before* the object is written — R2 has no spending cap, so this is the guard that
+  keeps storage inside the free tier (`CAPACITY.md` §7).
+- **Media is public by link.** The id is an unguessable UUID and delivery needs no session, so images can be
+  embedded without an auth hop each. Consequence: **do not upload media belonging to a private group** until
+  a signed-URL path exists.
+- Delivery goes through the Worker, so each image costs one request against the 100,000/day budget on first
+  load and **zero** on repeat loads thanks to immutable caching.
+
+---
+
 ## 17. Not built yet
 
 Route modules that exist as empty directories, plus known gaps. Nothing here has a stub endpoint that lies
@@ -325,7 +354,8 @@ about being functional.
 - `modules/marketplace` — creator listings, payouts.
 - `src/jobs` — Cron-triggered work (digest emails, streak decay, orphan pruning). Workers Cron Triggers are
   free; nothing is scheduled yet.
-- Media upload has **no endpoint** — R2 is bound but unused. Needed before Creator Studio can accept files.
+- Media upload **is built** (`POST /media`) with an enforced storage ceiling. Still missing: a card-free
+  `db-blob` storage backend and an upload UI.
 - Email verification, password reset by email, and any outbound email: **not implemented**. No email provider
   is connected, and on the Workers Free plan Cloudflare refuses any recipient that is not a verified address in
   the owner's own account. A free sender does exist (Brevo, 300/day, no card), but it would be a convenience

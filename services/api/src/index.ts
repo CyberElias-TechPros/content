@@ -15,6 +15,7 @@ import { authenticate } from "./middleware/auth";
 import { authRoutes } from "./modules/auth/routes";
 import { webauthnRoutes } from "./modules/auth/webauthn-routes";
 import { recoveryRoutes } from "./modules/auth/recovery-routes";
+import { mediaRoutes } from "./modules/media/routes";
 import { userRoutes } from "./modules/users/routes";
 import { communityRoutes } from "./modules/communities/routes";
 import { postRoutes } from "./modules/posts/routes";
@@ -33,6 +34,17 @@ export type { Env };
  * The complete allow-list for a recovery-scoped session. Everything else is refused,
  * including reads — a stolen recovery session must not be able to browse the account.
  */
+/**
+ * Routes that accept raw binary bodies instead of JSON.
+ *
+ * The JSON requirement below is a CSRF defence: HTML forms can only send `application/x-www-form-urlencoded`,
+ * `multipart/form-data` or `text/plain` cross-origin without a preflight. Media submission is a real case
+ * where a body is not JSON, so the rule is relaxed for exactly these routes **and only for content types that
+ * still force a CORS preflight** — the simple form-submittable types stay forbidden everywhere.
+ */
+const BINARY_UPLOAD_ROUTES = new Set(["POST /media"]);
+const CSRF_SIMPLE_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
+
 const RECOVERY_ALLOWED = new Set([
   "GET /auth/me",
   "POST /auth/logout",
@@ -60,7 +72,8 @@ api
   .absorb(rewardsRoutes)
   .absorb(notificationRoutes)
   .absorb(moderationRoutes)
-  .absorb(analyticsRoutes);
+  .absorb(analyticsRoutes)
+  .absorb(mediaRoutes);
 
 /**
  * Liveness vs readiness, deliberately split.
@@ -139,11 +152,20 @@ export default {
         );
       }
 
-      // CSRF defence-in-depth: state-changing requests must be JSON.
+      // CSRF defence-in-depth: state-changing requests must be JSON, except declared binary upload routes,
+      // which must still avoid the content types an HTML form can send without a preflight.
       if (["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) {
-        const ct = request.headers.get("Content-Type") ?? "";
-        if (request.method !== "DELETE" && !ct.includes("application/json")) {
-          throw ApiError.validation("Content-Type must be application/json");
+        const ct = (request.headers.get("Content-Type") ?? "").toLowerCase();
+        if (request.method !== "DELETE") {
+          if (BINARY_UPLOAD_ROUTES.has(`${request.method} ${path}`)) {
+            if (!ct || CSRF_SIMPLE_TYPES.some((t) => ct.includes(t))) {
+              throw ApiError.validation(
+                "Binary uploads must send a specific Content-Type (for example image/png), not a form type.",
+              );
+            }
+          } else if (!ct.includes("application/json")) {
+            throw ApiError.validation("Content-Type must be application/json");
+          }
         }
       }
       return await match.handler(ctx);

@@ -18,6 +18,7 @@ const LIMITS: Record<string, RateLimitOptions> = {
   login: { key: "auth_login", limit: 10, windowSeconds: 300 },
   register: { key: "auth_register", limit: 5, windowSeconds: 3600 },
   post: { key: "content_post", limit: 20, windowSeconds: 3600 },
+  upload: { key: "media_upload", limit: 30, windowSeconds: 3600 },
   comment: { key: "content_comment", limit: 60, windowSeconds: 3600 },
   report: { key: "moderation_report", limit: 20, windowSeconds: 3600 },
   game: { key: "game_submit", limit: 20, windowSeconds: 3600 },

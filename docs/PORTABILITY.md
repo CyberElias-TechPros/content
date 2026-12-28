@@ -60,7 +60,7 @@ depended on D1's `meta.changes` result shape, which libSQL calls `rowsAffected` 
 |---|---|---|---|
 | **HTTP runtime** | Workers Free (100k req/day, 10 ms CPU) | Deno Deploy, Val Town, Koyeb, any Node host, or a self-hosted box | **Low** — standard fetch handler; the 10 ms CPU ceiling is the real thing being traded away |
 | **Database** | D1 (SQLite) | Turso/libSQL, self-hosted SQLite, Neon (Postgres) | **Low** — plain SQLite SQL, one adapter file, `changesOf()` already normalises result shapes |
-| **Object storage** | R2 — **not enabled; it requires a payment method even for the free tier**, so it is opt-in only (`CAPACITY.md` §7) | D1/DO SQLite blobs (card-free, default), Backblaze B2, MinIO, any S3-compatible | **Low** — nothing but the `Env` type references it; the `StorageAdapter` makes the choice a config line |
+| **Object storage** | R2 (Class F — the owner's existing free tier), behind `lib/storage.ts` | D1/DO SQLite blobs (card-free), Backblaze B2, MinIO, any S3-compatible | **Low** — all access is through one adapter file; `storageAvailable()` already tolerates its absence |
 | **Static hosting** | Workers static assets | Pages, Netlify, Vercel, GitHub Pages, Cloudflare-free CDNs | **Low** — it is a Vite build |
 | **Async jobs** | Not adopted (Cron if any) | Upstash QStash, Inngest, self-hosted, or the D1 job table already designed | **Low** — no code exists yet |
 | **Realtime** | Not adopted | Durable Objects **or** Redis pub/sub, Postgres LISTEN, a socket server | **Medium–high** — this is the one with a real object model. Isolate it in its own module if adopted |

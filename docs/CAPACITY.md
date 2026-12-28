@@ -174,31 +174,44 @@ The banner matters: a community that says *why* it is degraded keeps its members
 
 ---
 
-## 7. The storage problem I got wrong
+## 7. Storage: R2 is Class F, and the ceiling is enforced in code
 
-**Correction: R2 requires a payment method before it can be enabled at all** — even to stay inside the free
-tier. Cloudflare's own billing docs state the R2 subscription *"goes through a checkout that needs a payment
-method, even for the free monthly usage"*, and a Cloudflare community thread confirms there is no card-free
-route in. Usage beyond the allowance then bills that card, and budget alerts only notify.
+The earlier version of this section said R2 was unusable. That was right in general and wrong for this
+project: **the owner already has the R2 free tier enabled.** So R2 is **Class F** — usable because the
+resource already exists, not because it is free to obtain.
 
-That violates the mandate outright, and it contradicts what several documents in this repo said
-(`ZERO_COST_STACK.md` §1 listed R2 as a usable class-C service). It is corrected there.
+Class F comes with an obligation. Enabling R2 required a payment method, and Cloudflare has **no hard
+spending cap** — budget alerts only notify. So the only thing standing between "free tier" and a bill is
+code, which now exists (`services/api/src/lib/storage.ts`):
 
-What this means concretely:
+| Guard | Value | Why |
+|---|---|---|
+| Platform ceiling | **8 GB** | 80% of the 10 GB free allowance; the remaining 2 GB absorbs metadata and overshoot |
+| Per-member ceiling | **100 MB** | One member cannot consume the bucket |
+| Per-file limit | **5 MB** | Keeps single uploads cheap and fast |
+| Type allow-list | JPEG, PNG, GIF, WebP, AVIF, PDF — **sniffed from the bytes** | A file claiming `image/png` is not trusted; a zip or ELF is rejected |
+| Failure mode | Uploads fail closed with `QUOTA_EXCEEDED` | Never silently accept an upload that crosses the line |
 
-- **Media upload cannot be built on R2** under the current rules, because enabling R2 asks the owner for
-  payment details — which the mandate forbids.
-- **A card-free path exists and is already proven:** store uploads in **D1 or Durable Object SQLite** (free
-  on Workers Free, no payment method). Limits are real — 2 MB per D1 row, and SQLite-backed Durable Objects
-  cap values at 8 MB — but that is fine for avatars, thumbnails and small attachments, which is all the MVP
-  needs.
-- Therefore the **`StorageAdapter`** must come *before* uploads are built, with two backends:
-  `db-blob` (default, card-free) and `r2` (opt-in, only if the owner ever chooses to add a card).
+Physical properties that make this the right place to enforce it: R2 has **no hard cap**, so an application
+ceiling is the only ceiling. It is checked *before* the write, against a `SUM(byte_size)` over live rows,
+which is why `media_objects` keeps a covering index.
 
-This is the strongest argument yet for the provider-independent storage interface both proposals agree on.
-It is no longer an elegance argument; it is the only way to ship uploads without breaking the mandate.
+### What this means for the request budget
 
----
+Media is served through the Worker, so **every image on a page is one request against the 100,000/day
+budget** — the dominant cost of a media-heavy feed. Mitigations already in place: `Cache-Control:
+public, max-age=31536000, immutable` plus a stable `ETag`, so a returning browser fetches each image
+**zero** times. Pair that with `loading="lazy"` in the UI and thumbnails rather than originals.
+
+An alternative is serving directly from R2 via a public bucket on a custom domain, which removes the
+Worker from the image path entirely. That needs the domain the project does not have yet — noted, not built.
+
+### The portability obligation that comes with Class F
+
+Because R2 required a card, the codebase must never *assume* it exists. `storageAvailable(env)` is checked
+first and uploads fail with a readable `FEATURE_DISABLED` rather than a `TypeError`. A card-free backend
+(D1 / Durable Object SQLite, 2–8 MB per value) remains the documented fallback so that deleting the R2
+subscription degrades the product instead of breaking it.
 
 ## 8. What is verified vs estimated
 
@@ -207,6 +220,8 @@ It is no longer an elegance argument; it is the only way to ship uploads without
 | 100k requests/day, cache hits billed, static assets free unless Workers Cache is on | **Verified** — Cloudflare Workers docs, Dec 2026 |
 | D1 100k rows written / 5M read per day | **Verified** — Cloudflare D1 docs |
 | R2 requires a payment method even for the free tier | **Verified** — Cloudflare billing docs + community thread |
+| R2 is Class F here because the owner already enabled it | **Owner-confirmed** |
+| Storage ceilings (8 GB / 100 MB / 5 MB) enforced before write | **Built and tested** — 14 unit tests, 20 end-to-end checks |
 | ~2,000–2,500 DAU ceiling | **Estimated** from the assumptions in §2. Real traffic will differ; re-measure after launch |
 | Rows-per-action ≈ 5 | **Estimated** from the current code paths. Instrument this in Phase 1 |
-| Degradation ladder | **Designed, not built** |
+| Degradation ladder | **Designed, not built** (storage ceiling *is* built) |

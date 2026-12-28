@@ -73,6 +73,26 @@ export function createApiClient({ baseUrl, fetchFn = fetch }: ApiClientOptions) 
     generateRecoveryCodes: () => post("/auth/recovery/generate"),
     recoveryStatus: () => get("/auth/recovery/status"),
     redeemRecoveryCode: (payload: unknown) => post("/auth/recovery/redeem", payload),
+
+    // Media — raw binary upload; the server sniffs the type from the bytes rather than trusting `type`.
+    uploadMedia: (file: Blob, opts: { purpose?: string; fileName?: string } = {}) => {
+      const purpose = opts.purpose ?? "post";
+      return request<{ id: string; url: string; contentType: string; byteSize: number }>(
+        `/media?purpose=${encodeURIComponent(purpose)}`,
+        {
+          method: "POST",
+          body: file,
+          // Overrides the default JSON header: a specific type is required, and form types are rejected.
+          headers: {
+            "Content-Type": file.type || "application/octet-stream",
+            ...(opts.fileName ? { "X-File-Name": opts.fileName } : {}),
+          },
+        },
+      );
+    },
+    mediaUsage: () => get<{ usedBytes: number; objectCount: number; storageConfigured: boolean }>("/media/me/usage"),
+    deleteMedia: (id: string) => del<void>(`/media/${id}`),
+    mediaUrl: (id: string) => `${base}/media/${id}`,
     // Users
     updateMe: (payload: unknown) => patch("/users/me", payload),
     completeOnboarding: (payload: unknown) => post("/users/me/onboarding", payload),

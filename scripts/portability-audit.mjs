@@ -15,6 +15,7 @@ const ROOT = new URL("..", import.meta.url).pathname;
 const API_SRC = join(ROOT, "services/api/src");
 const WEB_SRC = join(ROOT, "apps/web/src");
 const DB_SEAM = "services/api/src/lib/db.ts";
+const STORAGE_SEAM = "services/api/src/lib/storage.ts";
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {
@@ -50,11 +51,11 @@ const PROBES = [
   },
   {
     id: "r2",
-    label: "R2 object-storage calls",
-    pattern: /R2Bucket|env\.MEDIA|\.put\s*\(|createPresignedUrl/g,
-    exclude: [DB_SEAM, "services/api/src/lib/response.ts"],
-    severity: "info",
-    why: "R2 is S3-compatible; a swap needs an S3 client, not a rewrite",
+    label: "R2 object-storage calls outside the adapter",
+    pattern: /R2Bucket|env\.MEDIA/g,
+    exclude: [STORAGE_SEAM, "services/api/src/lib/response.ts"],
+    severity: "fail", // second enforced seam
+    why: "lib/storage.ts is the seam that makes object storage swappable for S3/MinIO",
   },
   {
     id: "kv",
@@ -133,14 +134,19 @@ for (const r of results) {
 }
 
 const seam = files.find((f) => f.path === DB_SEAM);
+const storageSeam = files.find((f) => f.path === STORAGE_SEAM);
 const seamLines = seam ? seam.text.split("\n").length : 0;
+const storageLines = storageSeam ? storageSeam.text.split("\n").length : 0;
 console.log("\n" + "-".repeat(72));
 console.log(`Database seam: ${DB_SEAM} (${seamLines} lines) — the only file that knows D1 exists.`);
+console.log(`Storage seam:  ${STORAGE_SEAM} (${storageLines} lines) — the only file that knows R2 exists.`);
 console.log(`Vendor surface that must be reimplemented to leave: ${results.find((r) => r.id === "runtime-only").total} runtime call(s).`);
 
 if (failed) {
-  console.error("\nFAIL: database access escaped lib/db.ts. That file is the portability seam —\n" +
-    "      move the query back behind a helper (queryAll / queryOne / execute / batch / executeCount).\n");
+  const failedIds = results.filter((r) => r.severity === "fail" && r.total > 0).map((r) => r.id);
+  console.error(`\nFAIL: vendor access escaped its seam (${failedIds.join(", ")}).\n` +
+    "      Database queries belong behind lib/db.ts helpers (queryAll / queryOne / execute / batch / executeCount).\n" +
+    "      Storage calls belong behind lib/storage.ts (putObject / getObject / deleteObject).\n");
   process.exit(1);
 }
-console.log("OK: every database call goes through the adapter.\n");
+console.log("OK: every database and storage call goes through its adapter.\n");

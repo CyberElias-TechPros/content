@@ -14,6 +14,9 @@ export interface Env {
   WEBAUTHN_RP_NAME?: string;
   WEBAUTHN_ORIGIN?: string;
   WEBAUTHN_EXTRA_ORIGINS?: string;
+  /** R2 has no spending cap, so the ceiling is enforced in code (CAPACITY.md §7). */
+  STORAGE_CEILING_BYTES?: string;
+  MEMBER_STORAGE_CEILING_BYTES?: string;
 }
 
 export type Ctx = {

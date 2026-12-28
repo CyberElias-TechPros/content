@@ -58,10 +58,10 @@ The foundation is built and running locally.
    error digest close this for $0.
 8. **No error tracking.** Workers Logs only keeps 3 days on Free. Sentry's Developer plan is free and cannot
    bill overage — 5,000 errors/month, events dropped past the cap (§5.2).
-8b. **Storage adapter before uploads.** R2 cannot be enabled without a payment method, so uploads must not
-   assume it (`CAPACITY.md` §7). Build `StorageAdapter` with a card-free `db-blob` backend (D1/DO SQLite) and
-   an optional `r2` backend that is only switched on if the owner chooses to add billing. Media upload does
-   not ship until this exists.
+8b. ~~Storage adapter and uploads~~ → **built.** `lib/storage.ts` + `POST/GET/DELETE /media` with a code-enforced
+   8 GB platform ceiling, 100 MB per member and 5 MB per file, type-sniffed against an allow-list. R2 is Class F
+   (the owner's existing free tier). Remaining: a card-free `db-blob` backend so removing R2 degrades rather
+   than breaks, and a UI for uploads.
 9. **No browser E2E.** Passkey and recovery flows are verified with synthetic authenticators against real HTTP,
    because the dev sandbox has no headless browser. **Playwright in CI** closes this for real browsers.
 10. **No machine-readable API contract.** `API_REFERENCE.md` is hand-written and can drift. Emit **OpenAPI** from
