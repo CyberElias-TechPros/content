@@ -97,7 +97,55 @@ prevents re-registering a device that is already on the account.
 
 ---
 
-## 5. Configuration
+## 5. Account recovery without email
+
+Email reset links are the normal answer, and they are unavailable here: sending mail at scale requires a
+provider with a billing instrument, which the zero-cost mandate forbids. Firebase was evaluated
+specifically for this and rejected (`ZERO_COST_STACK.md` §4). Recovery therefore works **offline**.
+
+### Recovery codes
+
+A signed-in member can generate **10 single-use recovery codes** from Profile → Security. They are shown
+exactly once, then only their hashes exist.
+
+- Format `CS-XXXXX-XXXXX-XXXXX` — 15 symbols from `23456789ABCDEFGHJKMNPQRSTVWXYZ`, so `I`, `L`, `O`, `U`,
+  `0` and `1` never appear and transcription errors drop.
+- **~73 bits of entropy each.** Drawn from `crypto.getRandomValues` with rejection sampling, so every symbol
+  is uniform rather than modulo-biased.
+- Stored as **SHA-256**, deliberately not PBKDF2. At 73 bits an offline attack is already infeasible, so a
+  slow hash would only burn the Workers Free CPU budget for no security gain.
+- Generating a new batch **retires the previous one** — no accumulation of live credentials.
+- Single use is enforced in SQL: `UPDATE … WHERE used_at IS NULL` plus a `meta.changes` check, so two
+  simultaneous redemptions cannot both succeed.
+
+### The lockout path
+
+Losing every passkey normally means a lost account. Instead:
+
+1. Member enters email + one recovery code at `/recover`.
+2. They get a **`recovery`-scope session** — a deliberately crippled session. It can reach only
+   `GET /auth/me`, `POST /auth/logout`, `GET /auth/webauthn/credentials`,
+   `POST /auth/webauthn/register/options`, `POST /auth/webauthn/register/verify`, `POST /auth/password` and
+   `GET /auth/recovery/status`. **Everything else returns `403`** with
+   *"This session is only allowed to add a new passkey or password. Finish recovering your account first."*
+3. They register a new passkey (or set a password). That flips the session to `full` scope and returns
+   `recoveryCompleted: true`.
+4. The recovered session can then be used normally; the redeemed code is dead.
+
+The scope check lives in **one place** (`services/api/src/index.ts`, `RECOVERY_ALLOWED`) rather than in
+individual handlers, so a newly added route is protected by default instead of leaking access by omission.
+
+### What recovery deliberately does not do
+
+- **No email is sent.** A stolen code is the only thing that can be used, and it is single-use.
+- **No account enumeration.** Unknown email, wrong code, used code and superseded batch return one identical
+  error and the same status.
+- Redemption is rate-limited by IP and every attempt is audited (`auth.recovery.redeemed`), with an in-app
+  notification telling the member how many codes remain.
+
+---
+
+## 6. Configuration
 
 | Variable | Development | Production |
 |---|---|---|
@@ -124,7 +172,7 @@ does not match the passkey configuration" errors.
 
 ---
 
-## 6. Verification status
+## 7. Verification status
 
 **Verified automatically** (`services/api/tests/webauthn.test.ts`, 9 tests): a synthetic authenticator
 generates a real P-256 keypair, builds spec-shaped `authData` / `clientDataJSON`, signs, and runs through
@@ -137,6 +185,13 @@ account activated and session issued → password login correctly refused with a
 login → session valid → replay rejected → assertion for a different challenge rejected → credential listing
 → cannot remove the only sign-in method → password set → password login now works → duplicate email
 rejected.
+
+**Recovery verified end to end over HTTP** (21 checks): generate 10 codes → format and uniqueness assertions →
+wipe every passkey to simulate total lockout → wrong code rejected → valid code accepted in the wrong case →
+recovery session authenticates → recovery session is refused on `/feed`, `/rewards/me` and code generation
+with `403` → redeemed code cannot be replayed → unused count decremented → new passkey registered through the
+scoped session → scope restored to `full` → sign-in works with the replacement passkey → unknown email returns
+the same generic error as a wrong code. Plus 10 unit tests over generation, normalisation and hashing.
 
 **Not verified:** the platform prompt on real hardware (Face ID / Touch ID / Windows Hello / Android).
 That needs a physical device. Before launch, test on: iOS Safari, Android Chrome, Windows Hello, macOS

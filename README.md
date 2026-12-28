@@ -1,5 +1,17 @@
 # content
 content
+
+> **This file is the original concept document — the source material, kept intact.**
+> The implementation lives in the repo and is documented separately:
+>
+> | Document | What it covers |
+> |---|---|
+> | [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Phase map, what is built vs. not, risk register |
+> | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module boundaries, data model, request lifecycle |
+> | [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) | Every endpoint, envelope, error code, rate limit |
+> | [`docs/AUTH.md`](docs/AUTH.md) | Passkeys, passwords, and offline account recovery |
+> | [`docs/ZERO_COST_STACK.md`](docs/ZERO_COST_STACK.md) | Verified free-tier limits and what was rejected |
+
 I think there is a genuinely interesting app opportunity here, particularly if we combine **community, continuous engagement, gamification, user-generated content, AI-powered tools and advertising monetization.**
 
 But I would approach it differently from building another social media app.

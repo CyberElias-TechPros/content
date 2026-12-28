@@ -32,9 +32,12 @@ export async function authenticate(ctx: Ctx): Promise<void> {
   const token = readCookie(ctx.req, SESSION_COOKIE) ?? ctx.req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return;
   const tokenHash = await sha256Hex(token);
-  const row = await queryOne<{ id: string; user_id: string; account_status: string; role: string; username: string; expires_at: string }>(
+  const row = await queryOne<{
+    id: string; user_id: string; account_status: string; role: string; username: string;
+    expires_at: string; scope: string;
+  }>(
     ctx.env,
-    `SELECT s.id, s.user_id, s.expires_at, u.account_status, u.role, u.username
+    `SELECT s.id, s.user_id, s.expires_at, s.scope, u.account_status, u.role, u.username
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.revoked_at IS NULL`,
     [tokenHash],
@@ -42,6 +45,6 @@ export async function authenticate(ctx: Ctx): Promise<void> {
   if (!row) return;
   if (new Date(row.expires_at).getTime() < Date.now()) return;
   if (row.account_status === "suspended" || row.account_status === "deleted") return;
-  ctx.session = { id: row.id, userId: row.user_id };
+  ctx.session = { id: row.id, userId: row.user_id, scope: row.scope === "recovery" ? "recovery" : "full" };
   ctx.user = { id: row.user_id, role: row.role, username: row.username };
 }

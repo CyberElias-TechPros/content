@@ -68,6 +68,11 @@ export function createApiClient({ baseUrl, fetchFn = fetch }: ApiClientOptions) 
     passkeyLoginVerify: (payload: unknown) => post("/auth/webauthn/login/verify", payload),
     listPasskeys: () => get("/auth/webauthn/credentials"),
     removePasskey: (id: string) => del(`/auth/webauthn/credentials/${encodeURIComponent(id)}`),
+
+    // Recovery codes — the way back in when every passkey is lost
+    generateRecoveryCodes: () => post("/auth/recovery/generate"),
+    recoveryStatus: () => get("/auth/recovery/status"),
+    redeemRecoveryCode: (payload: unknown) => post("/auth/recovery/redeem", payload),
     // Users
     updateMe: (payload: unknown) => patch("/users/me", payload),
     completeOnboarding: (payload: unknown) => post("/users/me/onboarding", payload),

@@ -8,7 +8,7 @@ import { requireUser } from "../../middleware/permissions";
 import { enforceRateLimit } from "../../middleware/rate-limit";
 import { sessionCookie } from "../../middleware/auth";
 import { sha256Hex } from "../../lib/crypto";
-import { queryOne, execute } from "../../lib/db";
+import { queryOne, queryAll, execute } from "../../lib/db";
 import {
   activatePasskeySignup,
   beginPasskeySignup,
@@ -21,6 +21,7 @@ import {
   listCredentials,
   webauthnConfig,
 } from "./webauthn";
+import { finishRecovery } from "./recovery";
 import { passkeySignupSchema } from "@createsphere/validation";
 
 export const webauthnRoutes = new Router();
@@ -96,7 +97,13 @@ webauthnRoutes.post("/auth/webauthn/register/verify", async (ctx) => {
     response: body.response,
     nickname: typeof body.nickname === "string" ? body.nickname.slice(0, 60) : undefined,
   });
-  return ok(ctx, result, { status: 201 });
+
+  // If the member arrived through a recovery code, this new passkey is what finishes
+  // the recovery: restore the session to full scope.
+  const wasRecovering = ctx.session?.scope === "recovery";
+  if (wasRecovering) await finishRecovery(ctx, user.id);
+
+  return ok(ctx, { ...result, recoveryCompleted: wasRecovering }, { status: 201 });
 });
 
 // ---------------------------------------------------------------- authentication
@@ -153,22 +160,33 @@ webauthnRoutes.post("/auth/webauthn/login/verify", async (ctx) => {
 
 webauthnRoutes.get("/auth/webauthn/credentials", async (ctx) => {
   const user = requireUser(ctx);
-  const rows = await listCredentials(ctx, user.id);
+  const rows = await queryAll<{
+    id: string; transports: string; device_type: string; backed_up: number;
+    nickname: string | null; created_at: string; last_used_at: string | null;
+  }>(ctx.env,
+    `SELECT id, transports, device_type, backed_up, nickname, created_at, last_used_at
+       FROM webauthn_credentials WHERE user_id = ? ORDER BY created_at ASC`, [user.id]);
+
   const accounts = await queryOne<{ has_password: number; primary_auth: string }>(ctx.env,
     `SELECT has_password, primary_auth FROM users WHERE id = ?`, [user.id]);
+
   return ok(ctx, {
     credentials: rows.map((c) => ({
       id: c.id,
-      // Never return the public key to a client; it is not secret but has no client use.
-      nickname: null,
-      deviceType: null,
-      createdAt: null,
-      lastUsedAt: null,
+      // The public key is deliberately never returned — it has no client use.
+      nickname: c.nickname,
+      deviceType: c.device_type,
+      // "multiDevice" means the passkey is synced (iCloud Keychain, Google Password Manager),
+      // so losing this device does not lose the passkey. Worth surfacing to members.
+      synced: c.backed_up === 1,
+      createdAt: c.created_at,
+      lastUsedAt: c.last_used_at,
       transports: JSON.parse(c.transports) as string[],
     })),
     count: rows.length,
     hasPassword: accounts?.has_password === 1,
     primaryAuth: accounts?.primary_auth ?? "password",
+    sessionScope: ctx.session?.scope ?? "full",
   });
 });
 

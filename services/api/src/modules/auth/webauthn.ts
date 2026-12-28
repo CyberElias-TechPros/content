@@ -462,16 +462,20 @@ export async function activatePasskeySignup(ctx: Ctx, userId: string) {
 }
 
 /** Creates a session for a member who signed in with a passkey. */
-export async function issueSession(ctx: Ctx, userId: string): Promise<string> {
+export async function issueSession(
+  ctx: Ctx,
+  userId: string,
+  scope: "full" | "recovery" = "full",
+): Promise<string> {
   const raw = randomHex(32);
   const ip = ctx.req.headers.get("CF-Connecting-IP") ?? "unknown";
   const now = nowIso();
   await batch(ctx.env, [
     {
-      sql: `INSERT INTO sessions (id, user_id, token_hash, user_agent, ip_hash, expires_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO sessions (id, user_id, token_hash, user_agent, ip_hash, expires_at, created_at, scope)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       params: [uuid(), userId, await sha256Hex(raw), ctx.req.headers.get("User-Agent")?.slice(0, 300) ?? null,
-        await sha256Hex(ip), isoPlusHours(24 * 30), now],
+        await sha256Hex(ip), isoPlusHours(24 * 30), now, scope],
     },
     { sql: `UPDATE users SET last_login_at = ? WHERE id = ?`, params: [now, userId] },
   ]);

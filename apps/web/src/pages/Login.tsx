@@ -123,7 +123,13 @@ export default function Login() {
             </Box>
           )}
 
-          <Typography sx={{ mt: 3, fontSize: 14, color: "text.secondary", textAlign: "center" }}>
+          <Divider sx={{ my: 2.5 }} />
+          <Typography sx={{ fontSize: 13, color: "text.secondary", textAlign: "center" }}>
+            Lost your passkey?{" "}
+            <Link component={RouterLink} to="/recover" sx={{ fontWeight: 700 }}>Use a recovery code</Link>
+          </Typography>
+
+          <Typography sx={{ mt: 2, fontSize: 14, color: "text.secondary", textAlign: "center" }}>
             New here? <Link component={RouterLink} to="/register" sx={{ fontWeight: 700 }}>Create an account</Link>
           </Typography>
         </Card>

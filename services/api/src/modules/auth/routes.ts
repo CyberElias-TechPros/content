@@ -243,5 +243,11 @@ authRoutes.post("/auth/password", async (ctx) => {
     },
   ]);
 
-  return ok(ctx, { updated: true });
+  const wasRecovering = ctx.session?.scope === "recovery";
+  if (wasRecovering) {
+    const { finishRecovery } = await import("./recovery.js");
+    await finishRecovery(ctx, auth.id);
+  }
+
+  return ok(ctx, { updated: true, recoveryCompleted: wasRecovering });
 });

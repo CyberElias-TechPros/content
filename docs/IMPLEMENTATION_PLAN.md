@@ -40,8 +40,9 @@ The foundation is built and running locally.
 
 1. ~~R1 — Password hashing CPU ceiling~~ → **resolved with passkeys** (`AUTH.md`).
 2. **No deployment yet.** Everything runs against local D1.
-3. **No account recovery.** Losing every passkey with no backup password means a lost account. Recovery needs
-   an email provider, which the mandate excludes. Mitigation: prompt for a backup password after onboarding.
+3. ~~No account recovery~~ → **resolved with offline recovery codes** (`AUTH.md` §5). Ten single-use codes per
+   batch, hashed at rest, redeemed into a scope-limited session that can only add a passkey or password.
+   No email provider, no billing instrument.
 
 ---
 
@@ -306,7 +307,7 @@ default, and every one of them must not degrade the free core.
 | # | Risk | Impact | Mitigation | Owner |
 |---|---|---|---|---|
 | **R1** | ~~Password hashing exceeds Workers Free CPU~~ → passkeys shipped | Resolved for passkey accounts | Passwords remain a fallback that needs Class A/F hosting; decide whether to offer them on the free tier | Owner |
-| **R11** | Member loses every passkey and has no password | High — permanent account loss | Nudge for a backup password post-onboarding; email recovery blocked by the $0 mandate | Phase 2 |
+| **R11** | ~~Member loses every passkey and has no password~~ → **resolved** | Was high — permanent account loss | Offline single-use recovery codes redeem into a `recovery`-scope session that can only add a passkey or password. Verified 21/21 over HTTP. Firebase evaluated and rejected: email-link sign-in is capped at 5/day on Spark and everything usable needs Blaze, i.e. a billing instrument | Done |
 | R2 | Empty communities at launch kill retention | High | Seed 7 communities with real content before signups; closed beta first | Founder |
 | R3 | Feature sprawl before retention is proven | High | Phase 5 decision gate is binding; monetisation waits | Owner |
 | R4 | XP farming via low-effort posts | Medium | Daily caps, trust tiers, idempotency, moderation | Built |

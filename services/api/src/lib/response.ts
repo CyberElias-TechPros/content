@@ -23,7 +23,7 @@ export type Ctx = {
   url: URL;
   params: Record<string, string>;
   user: { id: string; role: string; username: string } | null;
-  session: { id: string; userId: string } | null;
+  session: { id: string; userId: string; scope: "full" | "recovery" } | null;
 };
 
 const jsonHeaders = (origin: string) => ({

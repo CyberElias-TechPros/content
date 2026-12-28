@@ -100,9 +100,34 @@ Design consequences already implemented:
 | Vercel / Netlify serverless functions | Free tiers are C with per-invocation and bandwidth caps, and overage defaults to requiring billing. |
 | SendGrid / Resend / Postmark | Free tiers are C/D and require a verified domain to be useful; email is out of MVP scope. |
 | OpenAI / Anthropic / Replicate APIs | Paid. No permanent free tier. Native AI is P2 and gated behind a credit ledger that only charges what was actually purchased. |
-| Auth0 / Clerk / Firebase Auth | Free tiers are C and cap MAU. Core auth is self-hosted instead. |
+| Auth0 / Clerk / Firebase Auth | Free tiers are C and cap MAU. Core auth is self-hosted instead. Firebase evaluated in detail in §4.1. |
 | Algolia / Typesense Cloud | Search is SQL `LIKE` + indexes in D1 for MVP; revisit only if it breaks. |
 | Sentry / Datadog | Class C. Observability uses Workers Logs (200k events/day free) + the `audit_logs` and `analytics_events` tables. |
+
+### 4.1 Firebase, evaluated properly (rejected)
+
+Firebase was proposed to solve account recovery. The honest findings, from the official pricing and quota
+pages (checked December 2026):
+
+| Claim | Reality |
+|---|---|
+| "Firebase Auth is free" | **True for sign-in.** Spark needs no payment method and charges nothing per MAU for email/password, social or anonymous sign-in. |
+| "It can send recovery emails" | Email-link sign-in is capped at **5 emails per day** on Spark — not a launch-capable recovery channel. Address verification gets 1,000/day, password reset 150/day. |
+| "Just use phone auth" | Phone/SMS is **Blaze only**. |
+| "Stay on the free tier" | Cloud Storage became **Blaze only in February 2026**, and any meaningful Firestore or Functions use needs Blaze. |
+| "Budget alerts protect us" | Blaze budget alerts **notify; they do not cap spend.** Linking any billing account — including the $300 trial — upgrades the project to Blaze automatically. |
+| "Quotas just slow us down" | Exceeding a Spark monthly quota **switches that product off for the remainder of the month.** |
+
+So Firebase reaches acceptable recovery only through a paid plan, which means a billing instrument, which
+violates the mandate outright. Two further reasons it is wrong even if it were free:
+
+1. It replaces the entire identity model — passkeys plus D1-backed users, XP, coins and reputation — to solve
+   one narrow feature.
+2. Recovering through email reintroduces the dependency the mandate removed, and makes inbox access the weakest
+   link in every account.
+
+**What shipped instead:** offline recovery codes (`AUTH.md` §5) — 10 single-use codes, ~73 bits each, SHA-256
+at rest, redeemed into a `recovery`-scope session. Zero providers, zero spend, zero new infrastructure.
 
 ---
 

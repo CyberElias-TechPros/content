@@ -11,6 +11,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 
 const Onboarding = lazy(() => import("./pages/Onboarding"));
+const Recovery = lazy(() => import("./pages/Recovery"));
 const Feed = lazy(() => import("./pages/Feed"));
 const Communities = lazy(() => import("./pages/Communities"));
 const CommunityDetail = lazy(() => import("./pages/CommunityDetail"));
@@ -56,6 +57,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
+      <Route path="/recover" element={<Recovery />} />
 
       <Route element={<RequireAuth><Shell /></RequireAuth>}>
         <Route path="/home" element={<Feed />} />

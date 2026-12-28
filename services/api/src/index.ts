@@ -13,6 +13,7 @@ import { Router } from "./lib/router";
 import { authenticate } from "./middleware/auth";
 import { authRoutes } from "./modules/auth/routes";
 import { webauthnRoutes } from "./modules/auth/webauthn-routes";
+import { recoveryRoutes } from "./modules/auth/recovery-routes";
 import { userRoutes } from "./modules/users/routes";
 import { communityRoutes } from "./modules/communities/routes";
 import { postRoutes } from "./modules/posts/routes";
@@ -27,12 +28,27 @@ import { analyticsRoutes } from "./modules/analytics/routes";
 
 export type { Env };
 
+/**
+ * The complete allow-list for a recovery-scoped session. Everything else is refused,
+ * including reads — a stolen recovery session must not be able to browse the account.
+ */
+const RECOVERY_ALLOWED = new Set([
+  "GET /auth/me",
+  "POST /auth/logout",
+  "GET /auth/webauthn/credentials",
+  "POST /auth/webauthn/register/options",
+  "POST /auth/webauthn/register/verify",
+  "POST /auth/password",
+  "GET /auth/recovery/status",
+]);
+
 const api = new Router();
 
 // Compose the modular monolith: one deploy, one DB, explicit domain seams.
 api
   .absorb(authRoutes)
   .absorb(webauthnRoutes)
+  .absorb(recoveryRoutes)
   .absorb(userRoutes)
   .absorb(communityRoutes)
   .absorb(postRoutes)
@@ -92,6 +108,15 @@ export default {
       if (match.requiresAuth && !ctx.user) {
         throw ApiError.unauthenticated();
       }
+      // A recovery session is deliberately crippled: it may only install a new credential.
+      // Enforced centrally so no individual handler can forget the rule.
+      if (ctx.session?.scope === "recovery" && !RECOVERY_ALLOWED.has(`${request.method} ${path}`)) {
+        throw new ApiError(
+          "FORBIDDEN",
+          "This session is only allowed to add a new passkey or password. Finish recovering your account first.",
+        );
+      }
+
       // CSRF defence-in-depth: state-changing requests must be JSON.
       if (["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) {
         const ct = request.headers.get("Content-Type") ?? "";
