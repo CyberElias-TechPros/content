@@ -419,14 +419,24 @@ community's `post_count` is decremented but never below zero.
 | Property | Behaviour |
 |---|---|
 | Minimum length | 2 characters, else `400` |
-| Maximum length | **48 characters**, else `400`. D1 enforces SQLite's 50-character `LIKE` pattern limit and we wrap the term in two `%` — measured, not assumed |
-| Matching | Substring, case-insensitive. The response sets `method: "substring"` so no caller mistakes it for relevance ranking |
-| Escaping | `%`, `_` and `\` are escaped, so typing `100%` searches for "100%" rather than matching everything |
-| Privacy | Only `published` posts in `public`, `approved` communities; private groups are excluded **by name and description too**, since their existence is itself private |
+| Maximum length | **48 characters**, else `400` — D1 enforces SQLite's 50-character `LIKE` pattern limit, and the community/resource/course searches still use `LIKE` |
+| Posts engine | **FTS5** (`posts_fts`, external content, porter stemming), ranked by `bm25()`. The response reports `postsEngine: "fts5"` |
+| Other content | `LIKE` substring, unranked |
+| Escaping | `LIKE` wildcards (`%`, `_`, `\`) are escaped. For FTS5 every token is quoted and internal quotes doubled, so `C++`, `foo-bar` and `NEAR(a b)` are searched for rather than parsed as operators |
+| Privacy | Only `published` posts in `public`, `approved` communities; private groups excluded by name and description too |
 | Empty result | `200` with `total: 0`, not a 404 |
 
-FTS5 (trigger-maintained index, `MATCH`, `bm25()` relevance) is the documented next step; an unranked correct
-search was shipped first because a correct answer beats a broken ranking.
+**Why the engine is in the response.** If `posts_fts` is missing — a database restored from an older dump — search
+falls back to `LIKE` rather than returning a 500, logs the failure, and reports `postsEngine: "substring"`. A
+silently degraded index that nobody notices is how "search doesn't find my post" becomes a support ticket weeks later.
+
+**Index maintenance.** `posts_fts` is external-content, so it stores terms rather than a second copy of the text —
+relevant against D1's 500 MB database cap. Three triggers keep it current, and the update trigger passes the *old*
+values to FTS5's `delete` command, because removing the new terms corrupts the index in a way that only surfaces later.
+Proven end to end: an insert is searchable immediately, an update drops the old term and indexes the new one.
+
+Ranking quality is still basic: `bm25()` with no field weighting, no synonym expansion, and no highlighting in the
+UI (snippets are returned as plain text deliberately, so nothing can be injected into the DOM).
 
 ---
 

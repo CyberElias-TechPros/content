@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, Box, Card, Chip, Skeleton, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import { api, errorMessage } from "../lib/api";
 import PageHeader from "../components/PageHeader";
+import { usePageMeta } from "../lib/meta";
 
 interface PostHit { id: string; title: string | null; body: string; community_name: string; community_slug: string }
 interface NamedHit { id: string; title?: string; name?: string; slug: string; description: string | null }
@@ -39,6 +40,8 @@ export default function Search() {
   useEffect(() => {
     if (debounced.length >= 2) setParams({ q: debounced }, { replace: true });
   }, [debounced, setParams]);
+
+  usePageMeta(debounced.length >= 2 ? `Search: ${debounced}` : "Search", null);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["search", debounced],

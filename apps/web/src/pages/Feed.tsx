@@ -11,6 +11,7 @@ import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import PostCard, { type FeedPost } from "../components/PostCard";
 import PageHeader from "../components/PageHeader";
+import { usePageMeta } from "../lib/meta";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import CloseIcon from "@mui/icons-material/Close";
 import { levelForXp } from "@createsphere/shared-config";
@@ -27,6 +28,8 @@ export default function Feed() {
   // Attachments are uploaded before the post exists, so a failed upload never costs the member their words.
   const [attachments, setAttachments] = useState<{ id: string; url: string; name: string }[]>([]);
   const [uploading, setUploading] = useState(false);
+
+  usePageMeta("Home", null);
 
   const { data: posts, isLoading } = useQuery({
     queryKey: ["feed", scope],

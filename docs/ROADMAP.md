@@ -10,13 +10,13 @@ Measured from the repository, not from memory:
 | API routes | 92 |
 | OpenAPI operations | 86 |
 | Web pages | 20 |
-| Migrations | 16 |
+| Migrations | 17 |
 | Tables | 83 |
 | Unit tests | 75 |
-| E2E checks (synthetic auth + real HTTP) | 128 |
+| E2E checks (synthetic auth + real HTTP) | 132 |
 | Docs | 10 |
 | Unresolved issues | 17 (see §W) |
-| Tracked items | **406** — 173 done · 194 pending · 2 next · 14 partial · 15 blocked on you · 3 decisions · 5 rejected |
+| Tracked items | **412** — 181 done · 194 pending · 1 next · 16 partial · 15 blocked on you · 3 decisions · 5 rejected |
 
 Run `npm run stats` after any big change; it regenerates the numbers above so this table cannot quietly rot.
 Cross-check against the running Worker: `/api/v1/openapi` reports 80 paths / 86 operations, generated from the
@@ -54,17 +54,17 @@ portability audit, CI, or a written verification step. Work that "seems fine" is
 
 ## NOW — the next actions, in order
 
-Done in the last two passes: security headers, body cap, flag engine, pending-post queue, error boundary, real
-404, media attachments end to end, post edit/delete, and search. The highest-value unblocked items remaining:
+Latest pass: FTS5 search with proven triggers, per-page metadata, and the accessibility floor (skip link,
+landmarks, route announcements). Remaining highest-value unblocked items:
 
-1. `[>]` **DSC-02.1** FTS5 virtual tables + triggers + `MATCH` escaping, replacing the substring search.
-2. `[ ]` **WEB-05.2** Per-page `<title>`, meta description and Open Graph tags for shareable links.
-3. `[ ]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
-4. `[ ]` **DEP-06.1** `scripts/smoke.mjs` — one command that asserts the deployed origin works end to end.
-5. `[ ]` **DOC-02.1** `FREE_SERVICE_CATALOGUE.md` — the register that is still missing.
-6. `[ ]` **WEB-03.1** Accessibility: labels, focus rings, contrast, skip link.
-7. `[ ]` **MDI-05.5** EXIF stripping — a phone photo currently keeps its GPS coordinates.
-8. `[ ]` **LEG-01.1** Privacy policy and data export, because a public launch needs both.
+1. `[>]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
+2. `[ ]` **DEP-06.1** `scripts/smoke.mjs` — one command that asserts the deployed origin works end to end.
+3. `[ ]` **DOC-02.1** `FREE_SERVICE_CATALOGUE.md` — the register that is still missing.
+4. `[ ]` **MDI-05.5** EXIF stripping — a phone photo currently keeps its GPS coordinates.
+5. `[ ]` **LEG-01.1** Privacy policy and `GET /users/me/export`, because a public launch needs both.
+6. `[ ]` **WEB-03.1** Form labels and error association across the app.
+7. `[ ]` **DSC-02.5** Extend the FTS index to resources, courses and communities.
+8. `[ ]` **MOD-04.3** Badge the pending-review count in admin navigation.
 
 **Blocked on you (cannot start without):** domain (§DEP-01), D1 id (§DEP-02), R2 bucket confirm (§DEP-03),
 `SESSION_SECRET` (§DEP-04), Turnstile keys (§TRU-01).
@@ -324,11 +324,13 @@ Done in the last two passes: security headers, body cap, flag engine, pending-po
 - `[x]` 01.3 Debounced (350 ms) so a word is one request, not nine; shareable `?q=` URL
 - `[x]` 01.4 Private groups excluded by name **and** description, proven by an e2e against a real Worker
 
-**DSC-02 FTS5** — `[ ]`
-- `[ ]` 02.1 `CREATE VIRTUAL TABLE ... USING fts5` for posts and resources
-- `[ ]` 02.2 Insert/update/delete triggers — **without triggers the index silently goes stale**
-- `[ ]` 02.3 Escape user input before `MATCH` (FTS5 syntax errors are a 500)
-- `[ ]` 02.4 Ranked results with `bm25()`, snippet highlighting — replaces the 48-character substring search
+**DSC-02 FTS5** — `[~]`
+- `[x]` 02.1 `posts_fts` as FTS5 external content, porter stemming — terms only, so it cannot double storage
+- `[x]` 02.2 All three triggers, proven over HTTP: insert searchable at once, update drops the old term
+- `[x]` 02.3 Every token quoted and internal quotes doubled, so `C++`, `foo-bar`, `NEAR(a b)` are searched for, not parsed
+- `[x]` 02.4 `bm25()` ranking; snippets returned as plain text
+- `[ ]` 02.5 Resources, courses and communities still use `LIKE` — extend the index to them
+- `[ ]` 02.6 Highlight matched terms in the UI (safe multi-node rendering, not `innerHTML`)
 
 **DSC-03** — `[ ]`
 - `[ ]` 03.1 Trending tags computed on a schedule, not per request
@@ -429,7 +431,8 @@ Done in the last two passes: security headers, body cap, flag engine, pending-po
 - `[ ]` 02.3 Purposeful empty states with a next action ("No posts yet — be the first")
 - `[ ]` 02.4 Per-section error states with retry, not a global toast
 
-**WEB-03 Accessibility** — `[ ]` **only 4 `aria-` attributes exist in the whole app**
+**WEB-03 Accessibility** — `[~]`
+- `[x]` 03.0 Skip-to-content link, `<header>`/`<main>` landmarks, route-change announcement for screen readers
 - `[ ]` 03.1 Labels on every form control; `aria-describedby` for errors
 - `[ ]` 03.2 Visible focus rings; keyboard reachability for menus and dialogs
 - `[ ]` 03.3 Contrast check to WCAG AA
@@ -443,10 +446,12 @@ Done in the last two passes: security headers, body cap, flag engine, pending-po
 
 **WEB-05 Routing & metadata** — `[~]`
 - `[x]` 05.1 Catch-all 404 route with a real page that says the link may be stale
-- `[ ]` 05.2 Per-page `<title>` and meta description
-- `[ ]` 05.3 Open Graph + Twitter card tags with a generated preview image
-- `[ ]` 05.4 `theme-color`, favicon set, `manifest.webmanifest` (installable PWA, free)
-- `[ ]` 05.5 `robots.txt` + canonical URLs
+- `[x]` 05.2 Per-page `<title>` and meta description via `usePageMeta` (home, post, search…)
+- `[x]` 05.3 Open Graph + Twitter card tags written with the same values
+- `[x]` 05.4 `theme-color` and a baseline description in `index.html` (already present)
+- `[ ]` 05.5 A generated OG image — link previews are text-only today
+- `[ ]` 05.6 `manifest.webmanifest` + favicon set (installable PWA, free)
+- `[ ]` 05.7 `robots.txt` + canonical URLs; note client-rendered meta is a floor, not a substitute for prerendering
 
 **WEB-06 Responsiveness** — `[~]`
 - `[x]` 06.1 MUI breakpoints used throughout

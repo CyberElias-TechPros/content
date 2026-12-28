@@ -13,6 +13,7 @@ import { api, errorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import MediaGallery from "../components/MediaGallery";
+import { usePageMeta } from "../lib/meta";
 import type { MediaItem } from "@createsphere/types";
 
 interface Comment {
@@ -47,6 +48,8 @@ export default function PostDetail() {
     queryFn: () => api.getPost(id!) as Promise<PostData>,
     enabled: Boolean(id),
   });
+
+  usePageMeta(post?.title ?? (post ? post.body.slice(0, 60) : "Post"), post?.body ?? null);
 
   const addComment = useMutation({
     mutationFn: (body: string) => api.addComment(id!, { body }) as Promise<{ reward?: { xp: number } }>,

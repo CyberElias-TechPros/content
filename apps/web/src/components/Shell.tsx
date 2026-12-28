@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   AppBar, Avatar, Badge, Box, BottomNavigation, BottomNavigationAction, Button, Container,
@@ -54,9 +54,30 @@ export default function Shell() {
 
   const mobileNav = [...NAV_ITEMS.slice(0, 3), { label: "Profile", path: "/profile", icon: <PersonIcon /> }];
 
+  // Client-side navigation replaces the page without a reload, so focus and announcement have to be managed.
+  const routeAnnouncement = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    routeAnnouncement.current?.focus();
+  }, [location.pathname]);
+
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
-      <AppBar position="sticky" elevation={0} sx={{ bgcolor: "rgba(255,255,255,0.9)", backdropFilter: "blur(12px)", color: "text.primary", borderBottom: "1px solid #eceef4" }}>
+      {/*
+        Skip link: the first tab stop on every page. Keyboard and screen-reader users should not have to tab
+        through a full navigation bar to reach the content on every single navigation.
+      */}
+      <Box
+        component="a"
+        href="#main-content"
+        sx={{
+          position: "absolute", left: -9999, top: 8, zIndex: 2000,
+          bgcolor: "primary.main", color: "#fff", px: 2, py: 1, borderRadius: 1, fontWeight: 700,
+          "&:focus": { left: 8 },
+        }}
+      >
+        Skip to content
+      </Box>
+      <AppBar position="sticky" component="header" elevation={0} sx={{ bgcolor: "rgba(255,255,255,0.9)", backdropFilter: "blur(12px)", color: "text.primary", borderBottom: "1px solid #eceef4" }}>
         <Container maxWidth="lg">
           <Toolbar disableGutters sx={{ gap: 1, minHeight: 64 }}>
             {/* Search is a page, not a dropdown: results need room, and a shared URL (?q=) is worth having. */}
@@ -155,7 +176,21 @@ export default function Shell() {
         </Box>
       </Drawer>
 
-      <Container maxWidth="lg" sx={{ py: { xs: 2, md: 3 }, pb: { xs: 10, md: 3 } }}>
+      <div
+        ref={routeAnnouncement}
+        tabIndex={-1}
+        role="status"
+        aria-live="polite"
+        style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}
+      >
+        {location.pathname.replace(/\//g, " ").trim() || "home"}
+      </div>
+      <Container
+        component="main"
+        id="main-content"
+        maxWidth="lg"
+        sx={{ py: { xs: 2, md: 3 }, pb: { xs: 10, md: 3 } }}
+      >
         <Outlet />
       </Container>
 
