@@ -1,7 +1,7 @@
 # $0 launch plan — every part of the app, verified against the repo
 
 This is the authoritative launch document. It is generated from the repository as it stands
-(`83 routes`, `86 operations`, `80 OpenAPI paths`, `20 web pages`, `16 migrations`, `~90 tables`), not from
+(`83 routes`, `86 operations`, `80 OpenAPI paths`, `20 web pages`, `16 migrations`, `83 tables`), not from
 memory. Where a claim could not be verified from the code or a provider's docs, it says so.
 
 ---
@@ -47,7 +47,7 @@ the UI (or vice versa) · **Missing** = not implemented · **Blocked** = waiting
 | 1 | **Auth — passkeys** | Built (17 routes) | Built | — | 18 e2e checks; RP config derived in dev, required in prod |
 | 2 | **Auth — passwords** | Built | Built | — | Fallback only; CPU-expensive path documented |
 | 3 | **Account recovery** | Built | Built | — | 21 e2e checks; scope-limited session, single-use codes |
-| 4 | **Profiles & onboarding** | Built (6) | Built | — | Interests → recommendations |
+| 4 | **Profiles & onboarding** | Built (6) | Built | — | Interests weight the "For you" feed |
 | 5 | **Communities** | Built (10) | Built | — | Public + private group, join policies, moderation queue |
 | 6 | **Feed, posts, comments, reactions** | Built (9) | Built | — | Keyset pagination; trust-gated `pending_review` |
 | 7 | **Media upload** | **Built (4)** | **Missing** | ⚠️ **Partial** | API + ceilings done this week; no UI, and `posts` do not yet accept `media_urls` |

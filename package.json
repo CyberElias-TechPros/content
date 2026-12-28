@@ -20,7 +20,8 @@
     "db:migrate:staging": "wrangler d1 migrations apply createsphere-db-staging --env staging",
     "db:migrate:prod": "wrangler d1 migrations apply createsphere-db --env production",
     "db:seed": "node scripts/seed.mjs",
-    "audit:portability": "node scripts/portability-audit.mjs"
+    "audit:portability": "node scripts/portability-audit.mjs",
+    "stats": "node scripts/stats.mjs"
   },
   "engines": {
     "node": ">=20"
