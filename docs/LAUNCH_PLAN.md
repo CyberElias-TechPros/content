@@ -242,3 +242,31 @@ A community that explains itself keeps its members. A blank screen does not.
 - [ ] Weekly tripwire scheduled in the owner's calendar
 
 **Until every box is ticked, this is a demo, not a launch.** That is the honest standard I would hold it to.
+
+### A second host, and the bug it found
+
+Vercel is connected to this repository and builds every push. It is not the intended production host — the stack is
+Cloudflare Pages, and `apps/web/public/_headers` (the immutable caching policy) is only read by Cloudflare — but a
+preview deployment is useful, so it is configured rather than left broken.
+
+`apps/web/vercel.json` provides what Vercel needs and Cloudflare gets elsewhere: the SPA rewrite, so deep links like
+`/home` or `/c/design` do not 404, and the same cache headers, so the performance policy travels with the app instead
+of living in one host's conventions.
+
+**The first Vercel build failed on a real bug the local environment had been hiding:**
+
+```
+src/lib/passkeys.ts(13,8): error TS2307: Cannot find module '@simplewebauthn/browser'
+```
+
+`apps/web` imports `@simplewebauthn/browser`, and `services/api` imports `@simplewebauthn/server`. Both packages were
+declared in the **root** `package.json`. That works locally because npm hoists root dependencies into the shared
+`node_modules`, so TypeScript finds them — and it fails in a build that installs per workspace.
+
+The fix is to declare what you import, where you import it. The guard is `npm run audit:deps`, which parses every
+bare import in every workspace's `src/` and fails if the workspace does not declare the package. It runs in CI, so
+the next occurrence fails here rather than in a deploy log nobody is watching. It distinguishes "declared at the
+root only" from "not declared anywhere", because the first is the shape that passes every local check.
+
+Verified by deleting every `node_modules` and running `npm ci` from the lockfile: install, both builds and all unit
+tests pass from a clean room, which is the check that would have caught this.
