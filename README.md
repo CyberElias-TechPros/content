@@ -11,6 +11,7 @@ content
 > | [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) | Every endpoint, envelope, error code, rate limit |
 > | [`docs/AUTH.md`](docs/AUTH.md) | Passkeys, passwords, and offline account recovery |
 > | [`docs/ZERO_COST_STACK.md`](docs/ZERO_COST_STACK.md) | Verified free-tier limits and what was rejected |
+| [`docs/PORTABILITY.md`](docs/PORTABILITY.md) | How coupled we are to Cloudflare, measured, and the exit path per layer |
 
 I think there is a genuinely interesting app opportunity here, particularly if we combine **community, continuous engagement, gamification, user-generated content, AI-powered tools and advertising monetization.**
 

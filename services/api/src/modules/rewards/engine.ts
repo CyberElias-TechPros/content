@@ -8,7 +8,7 @@
  *  4. XP + coin writes + counters happen in ONE D1 batch (atomic).
  *  5. Balances are recomputed from ledgers, never set from thin air.
  */
-import { batch, queryOne } from "../../lib/db";
+import { batch, execute, queryOne } from "../../lib/db";
 import { dateOnlyInTimezone, nowIso, uuid } from "../../lib/crypto";
 import { XP_DAILY_CAPS, XP_REWARDS, levelForXp } from "@createsphere/shared-config";
 import type { Ctx } from "../../lib/response";
@@ -77,8 +77,7 @@ export async function awardReward(ctx: Ctx, input: AwardInput): Promise<AwardRes
     [input.userId]);
   if (!before) {
     // Defensive: every user gets a progress row at registration; recreate if missing.
-    await ctx.env.DB.prepare(`INSERT OR IGNORE INTO user_progress (user_id, updated_at) VALUES (?, ?)`)
-      .bind(input.userId, now).run();
+    await execute(ctx.env, `INSERT OR IGNORE INTO user_progress (user_id, updated_at) VALUES (?, ?)`, [input.userId, now]);
   }
 
   const prevXp = before?.total_xp ?? 0;

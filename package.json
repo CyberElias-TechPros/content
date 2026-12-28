@@ -2,7 +2,7 @@
   "name": "createsphere",
   "version": "0.1.0",
   "private": true,
-  "description": "CreateSphere — global community, learning, creation & play platform (web-first MVP)",
+  "description": "CreateSphere \u2014 global community, learning, creation & play platform (web-first MVP)",
   "packageManager": "npm@10.9.8",
   "workspaces": [
     "apps/*",
@@ -19,7 +19,8 @@
     "db:migrate:local": "wrangler d1 migrations apply createsphere-db --local",
     "db:migrate:staging": "wrangler d1 migrations apply createsphere-db-staging --env staging",
     "db:migrate:prod": "wrangler d1 migrations apply createsphere-db --env production",
-    "db:seed": "node scripts/seed.mjs"
+    "db:seed": "node scripts/seed.mjs",
+    "audit:portability": "node scripts/portability-audit.mjs"
   },
   "engines": {
     "node": ">=20"

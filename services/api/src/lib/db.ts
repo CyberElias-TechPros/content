@@ -19,6 +19,25 @@ export async function execute(env: Env, sql: string, params: unknown[] = []) {
   return env.DB.prepare(sql).bind(...params).run();
 }
 
+/**
+ * Affected-row count, normalised away from D1's result shape.
+ *
+ * D1 reports it at `meta.changes`; libSQL/Turso reports `rowsAffected`, and node:sqlite reports
+ * `changes`. Everything in this API that depends on "did that conditional UPDATE actually match a
+ * row?" — recovery-code redemption, challenge consumption, moderation transitions — goes through
+ * here so that swapping the engine means editing one function instead of hunting the codebase.
+ */
+export function changesOf(result: unknown): number {
+  const r = result as { meta?: { changes?: number }; rowsAffected?: number; changes?: number } | null;
+  if (!r) return 0;
+  return r.meta?.changes ?? r.rowsAffected ?? r.changes ?? 0;
+}
+
+/** Run a single write and return how many rows it touched. */
+export async function executeCount(env: Env, sql: string, params: unknown[] = []): Promise<number> {
+  return changesOf(await execute(env, sql, params));
+}
+
 /** Atomic batch — D1 wraps this in a transaction. Use for any money/XP-moving write. */
 export async function batch(env: Env, statements: { sql: string; params?: unknown[] }[]) {
   const prepared = statements.map((s) => env.DB.prepare(s.sql).bind(...(s.params ?? [])));

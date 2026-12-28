@@ -1,7 +1,7 @@
 import { Router } from "../../lib/router";
 import { ok } from "../../lib/response";
 import { nowIso, uuid, dateOnlyInTimezone } from "../../lib/crypto";
-import { queryAll, queryOne } from "../../lib/db";
+import { execute, queryAll, queryOne } from "../../lib/db";
 import { requireAdmin, requireModerator } from "../../middleware/permissions";
 
 export const analyticsRoutes = new Router();
@@ -11,9 +11,8 @@ analyticsRoutes.post("/analytics/events", async (ctx) => {
   if (!ctx.user) return ok(ctx, { accepted: false });
   const body = (await ctx.req.json().catch(() => ({}))) as { eventName?: string; properties?: Record<string, unknown> };
   if (!body.eventName) return ok(ctx, { accepted: false });
-  await ctx.env.DB.prepare(
-    `INSERT INTO analytics_events (id, user_id, event_name, properties, occurred_at) VALUES (?, ?, ?, ?, ?)`,
-  ).bind(uuid(), ctx.user.id, body.eventName.slice(0, 80), JSON.stringify(body.properties ?? {}).slice(0, 4000), nowIso()).run();
+  await execute(ctx.env, `INSERT INTO analytics_events (id, user_id, event_name, properties, occurred_at) VALUES (?, ?, ?, ?, ?)`,
+    [uuid(), ctx.user.id, body.eventName.slice(0, 80), JSON.stringify(body.properties ?? {}).slice(0, 4000), nowIso()]);
   return ok(ctx, { accepted: true });
 });
 

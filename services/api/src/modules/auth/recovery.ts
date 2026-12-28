@@ -12,7 +12,7 @@
  */
 import type { Ctx } from "../../lib/response";
 import { ApiError } from "../../lib/errors";
-import { batch, queryAll, queryOne } from "../../lib/db";
+import { batch, queryAll, queryOne, executeCount } from "../../lib/db";
 import { nowIso, sha256Hex, uuid } from "../../lib/crypto";
 
 /** No I, L, O, U, 0 or 1 — these are the characters people misread when copying by hand. */
@@ -140,10 +140,12 @@ export async function redeemRecoveryCode(
   const ipHash = await sha256Hex(ctx.req.headers.get("CF-Connecting-IP") ?? "unknown");
 
   // Conditional update: two simultaneous redemptions of the same code cannot both win.
-  const result = await ctx.env.DB.prepare(
+  const consumed = await executeCount(
+    ctx.env,
     `UPDATE recovery_codes SET used_at = ?, used_ip_hash = ? WHERE id = ? AND used_at IS NULL`,
-  ).bind(now, ipHash, record.id).run();
-  if ((result.meta?.changes ?? 0) === 0) throw generic;
+    [now, ipHash, record.id],
+  );
+  if (consumed === 0) throw generic;
 
   const remaining = await recoveryStatus(ctx, user.id);
 

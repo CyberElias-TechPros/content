@@ -4,7 +4,7 @@ import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validate";
 import { createCommunitySchema } from "@createsphere/validation";
 import { requireCommunityAccess, requireCommunityModerator, requireUser } from "../../middleware/permissions";
-import { batch, decodeCursor, encodeCursor, execute, parseJson, queryAll, queryOne } from "../../lib/db";
+import { batch, changesOf, decodeCursor, encodeCursor, execute, parseJson, queryAll, queryOne } from "../../lib/db";
 import { nowIso, uuid } from "../../lib/crypto";
 import { enforceRateLimit } from "../../middleware/rate-limit";
 
@@ -199,7 +199,7 @@ communityRoutes.post("/communities/:id/members/:userId/approve", async (ctx) => 
     `UPDATE community_members SET status = 'active', approved_by = ?, updated_at = ?
       WHERE community_id = ? AND user_id = ? AND status = 'pending'`,
     [ctx.user!.id, now, ctx.params.id, ctx.params.userId]);
-  if ((result.meta?.changes ?? 0) === 0) throw ApiError.notFound("No pending membership found");
+  if (changesOf(result) === 0) throw ApiError.notFound("No pending membership found");
   await execute(ctx.env, `UPDATE communities SET member_count = member_count + 1 WHERE id = ?`, [ctx.params.id]);
   return ok(ctx, { approved: true });
 });
@@ -238,6 +238,6 @@ communityRoutes.post("/admin/communities/:id/review", async (ctx) => {
     `UPDATE communities SET status = ?, reviewed_by = ?, reviewed_at = ?, rejection_reason = ?, updated_at = ?
       WHERE id = ? AND status = 'pending_review'`,
     [decision, admin.id, now, decision === "rejected" ? (body.reason ?? null) : null, now, ctx.params.id]);
-  if ((changes.meta?.changes ?? 0) === 0) throw ApiError.notFound("No pending community found");
+  if (changesOf(changes) === 0) throw ApiError.notFound("No pending community found");
   return ok(ctx, { status: decision });
 });

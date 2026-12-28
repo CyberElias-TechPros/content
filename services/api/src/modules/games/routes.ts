@@ -8,7 +8,7 @@ import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validate";
 import { submitGameResultSchema } from "@createsphere/validation";
 import { requireUser } from "../../middleware/permissions";
-import { batch, parseJson, queryAll, queryOne } from "../../lib/db";
+import { batch, execute, parseJson, queryAll, queryOne } from "../../lib/db";
 import { dateOnlyInTimezone, isoPlusHours, nowIso, uuid } from "../../lib/crypto";
 import { awardReward } from "../rewards/engine";
 import { enforceRateLimit } from "../../middleware/rate-limit";
@@ -66,10 +66,10 @@ gameRoutes.post("/games/:id/sessions", async (ctx) => {
   const sessionId = uuid();
   const seed = `${today}:${game.id}:${user.id}`;
   const now = nowIso();
-  await ctx.env.DB.prepare(
+  await execute(ctx.env,
     `INSERT INTO game_sessions (id, game_id, user_id, seed, puzzle_date, started_at, expires_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).bind(sessionId, game.id, user.id, seed, today, now, isoPlusHours(2)).run();
+    [sessionId, game.id, user.id, seed, today, now, isoPlusHours(2)]);
 
   const config = parseJson<{ categories?: string[]; sizes?: number[] }>(game.config, {});
   return ok(ctx, {

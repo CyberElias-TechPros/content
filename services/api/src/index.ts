@@ -10,6 +10,7 @@
 import { fail, ok, preflight, type Ctx, type Env } from "./lib/response";
 import { ApiError } from "./lib/errors";
 import { Router } from "./lib/router";
+import { queryOne } from "./lib/db";
 import { authenticate } from "./middleware/auth";
 import { authRoutes } from "./modules/auth/routes";
 import { webauthnRoutes } from "./modules/auth/webauthn-routes";
@@ -62,7 +63,7 @@ api
   .absorb(analyticsRoutes);
 
 api.get("/health", async (ctx) => {
-  const dbCheck = await ctx.env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>().catch(() => null);
+  const dbCheck = await queryOne<{ ok: number }>(ctx.env, "SELECT 1 AS ok").catch(() => null);
   return ok(ctx, {
     status: dbCheck?.ok === 1 ? "ok" : "degraded",
     environment: ctx.env.ENVIRONMENT,

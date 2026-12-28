@@ -17,7 +17,7 @@ import {
   type AuthenticatorTransportFuture,
 } from "@simplewebauthn/server";
 import { ApiError } from "../../lib/errors";
-import { queryOne, queryAll, batch } from "../../lib/db";
+import { queryOne, queryAll, batch, execute, executeCount } from "../../lib/db";
 import { isoPlusHours, nowIso, randomHex, sha256Hex, uuid } from "../../lib/crypto";
 import type { Ctx } from "../../lib/response";
 
@@ -137,15 +137,16 @@ export async function consumeChallenge(
   // A challenge minted for a specific account cannot be redeemed by another.
   if (row.user_id && row.user_id !== input.userId) return null;
   if (new Date(row.expires_at).getTime() < Date.now()) {
-    await ctx.env.DB.prepare(`UPDATE webauthn_challenges SET consumed_at = ? WHERE id = ?`)
-      .bind(nowIso(), row.id).run();
+    await execute(ctx.env, `UPDATE webauthn_challenges SET consumed_at = ? WHERE id = ?`, [nowIso(), row.id]);
     return null;
   }
 
-  const res = await ctx.env.DB.prepare(
+  const changed = await executeCount(
+    ctx.env,
     `UPDATE webauthn_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL`,
-  ).bind(nowIso(), row.id).run();
-  if ((res.meta?.changes ?? 0) === 0) return null;
+    [nowIso(), row.id],
+  );
+  if (changed === 0) return null;
 
   return { challenge: row.challenge, metadata: JSON.parse(row.metadata) as Record<string, unknown> };
 }
@@ -355,18 +356,18 @@ export async function completeAuthentication(
 
   // Counter regression = possible cloned authenticator. Refuse and record it.
   if (stored.counter > 0 && newCounter > 0 && newCounter <= stored.counter) {
-    await ctx.env.DB.prepare(
+    await execute(ctx.env,
       `INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, after_state, request_id, created_at)
        VALUES (?, ?, 'auth.passkey.counter_regression', 'webauthn_credential', ?, ?, ?, ?)`,
-    ).bind(uuid(), stored.user_id, stored.id,
-      JSON.stringify({ storedCounter: stored.counter, presentedCounter: newCounter }),
-      ctx.requestId, nowIso()).run();
+      [uuid(), stored.user_id, stored.id,
+        JSON.stringify({ storedCounter: stored.counter, presentedCounter: newCounter }),
+        ctx.requestId, nowIso()]);
     throw ApiError.unauthenticated("That passkey failed a security check. Sign in another way and re-register it.");
   }
 
-  await ctx.env.DB.prepare(
+  await execute(ctx.env,
     `UPDATE webauthn_credentials SET counter = ?, last_used_at = ? WHERE id = ?`,
-  ).bind(newCounter, nowIso(), stored.id).run();
+    [newCounter, nowIso(), stored.id]);
 
   return {
     userId: stored.user_id,

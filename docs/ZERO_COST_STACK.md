@@ -323,6 +323,13 @@ and none of it is needed to finish the web MVP.
 
 ---
 
+## 6.1 Vendor concentration
+
+Cloudflare appears in almost every row above. That is a deployment choice, not an architectural lock —
+measured coupling and the per-layer exit path are in `PORTABILITY.md`. The short version: the code uses
+**zero** Workers-runtime-only APIs, every SQL statement goes through a 71-line adapter, and
+`npm run audit:portability` fails CI if that stops being true.
+
 ## 7. Re-evaluation triggers
 
 Revisit this register when any of these become true:

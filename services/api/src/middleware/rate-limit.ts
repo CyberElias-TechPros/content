@@ -5,6 +5,7 @@
  * because blocking all traffic on limiter error is worse than a brief overage.
  */
 import type { Ctx } from "../lib/response";
+import { queryOne } from "../lib/db";
 import { ApiError } from "../lib/errors";
 
 export interface RateLimitOptions {
@@ -27,14 +28,12 @@ export async function enforceRateLimit(ctx: Ctx, name: keyof typeof LIMITS, subj
   const windowStart = Math.floor(Date.now() / 1000 / opts.windowSeconds) * opts.windowSeconds;
   const id = `${opts.key}:${subjectId}:${windowStart}`;
   try {
-    const res = await ctx.env.DB.prepare(
+    const res = await queryOne<{ count: number }>(ctx.env,
       `INSERT INTO rate_limits (id, bucket, window_start, count)
        VALUES (?, ?, ?, 1)
        ON CONFLICT(id) DO UPDATE SET count = count + 1
        RETURNING count`,
-    )
-      .bind(id, opts.key, windowStart)
-      .first<{ count: number }>();
+      [id, opts.key, windowStart]);
     if (res && res.count > opts.limit) {
       const retryAfter = windowStart + opts.windowSeconds - Math.floor(Date.now() / 1000);
       throw new ApiError("RATE_LIMITED", "Too many requests. Please slow down and try again shortly.", { retryAfter });

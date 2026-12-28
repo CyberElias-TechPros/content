@@ -8,7 +8,7 @@ import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validate";
 import { reportSchema } from "@createsphere/validation";
 import { requireModerator, requireUser } from "../../middleware/permissions";
-import { batch, queryAll, queryOne } from "../../lib/db";
+import { batch, execute, queryAll, queryOne } from "../../lib/db";
 import { nowIso, uuid } from "../../lib/crypto";
 import { enforceRateLimit } from "../../middleware/rate-limit";
 
@@ -191,7 +191,7 @@ moderationRoutes.post("/users/:username/block", async (ctx) => {
     [ctx.params.username.toLowerCase()]);
   if (!target) throw ApiError.notFound("Member not found");
   if (target.id === user.id) throw ApiError.validation("You cannot block yourself");
-  await ctx.env.DB.prepare(`INSERT OR IGNORE INTO blocked_users (user_id, blocked_user_id, created_at) VALUES (?, ?, ?)`)
-    .bind(user.id, target.id, nowIso()).run();
+  await execute(ctx.env, `INSERT OR IGNORE INTO blocked_users (user_id, blocked_user_id, created_at) VALUES (?, ?, ?)`,
+    [user.id, target.id, nowIso()]);
   return ok(ctx, { blocked: true });
 });

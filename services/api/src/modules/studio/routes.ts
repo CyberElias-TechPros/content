@@ -4,7 +4,7 @@ import { ApiError } from "../../lib/errors";
 import { parseBody } from "../../lib/validate";
 import { createProjectSchema } from "@createsphere/validation";
 import { requireUser } from "../../middleware/permissions";
-import { batch, parseJson, queryAll, queryOne } from "../../lib/db";
+import { batch, execute, parseJson, queryAll, queryOne } from "../../lib/db";
 import { nowIso, uuid } from "../../lib/crypto";
 import { awardReward } from "../rewards/engine";
 
@@ -170,8 +170,8 @@ studioRoutes.post("/studio/projects/:id/steps/:stepKey/complete", async (ctx) =>
             COUNT(*) AS total FROM studio_project_steps WHERE project_id = ?`, [project.id]);
   let projectCompleted = false;
   if (done && done.total > 0 && done.completed >= done.total) {
-    await ctx.env.DB.prepare(`UPDATE studio_projects SET status = 'completed', completed_at = ?, progress_percent = 100 WHERE id = ? AND status <> 'completed'`)
-      .bind(now, project.id).run();
+    await execute(ctx.env, `UPDATE studio_projects SET status = 'completed', completed_at = ?, progress_percent = 100 WHERE id = ? AND status <> 'completed'`,
+      [now, project.id]);
     projectCompleted = true;
     const completion = await awardReward(ctx, {
       userId: user.id, action: "workflowCompleted", sourceType: "studio_project", sourceId: project.id,
