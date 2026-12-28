@@ -6,6 +6,7 @@ import { createCommunitySchema } from "@createsphere/validation";
 import { requireCommunityAccess, requireCommunityModerator, requireUser } from "../../middleware/permissions";
 import { batch, changesOf, decodeCursor, encodeCursor, execute, parseJson, queryAll, queryOne } from "../../lib/db";
 import { nowIso, uuid } from "../../lib/crypto";
+import { requireFlag } from "../../lib/flags";
 import { enforceRateLimit } from "../../middleware/rate-limit";
 
 export const communityRoutes = new Router();
@@ -84,6 +85,10 @@ communityRoutes.get("/communities/:slug", async (ctx) => {
 }, false);
 
 communityRoutes.post("/communities", async (ctx) => {
+  // Non-admins can be paused from creating communities if moderation cannot keep up.
+  if (ctx.user?.role !== "admin") {
+    await requireFlag(ctx.env, "community_creation_open", "Community creation is paused right now.");
+  }
   const user = requireUser(ctx);
   await enforceRateLimit(ctx, "post", `community:${user.id}`);
   const input = await parseBody(ctx.req, createCommunitySchema);

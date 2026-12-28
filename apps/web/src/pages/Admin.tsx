@@ -4,7 +4,7 @@ import {
   Alert, Box, Button, Card, Chip, CircularProgress, Divider, Grid, MenuItem, Skeleton, Stack,
   Tab, Tabs, TextField, Typography,
 } from "@mui/material";
-import { api } from "../lib/api";
+import { api, errorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import PageHeader from "../components/PageHeader";
@@ -15,6 +15,12 @@ interface Report {
   reporter_username: string; target_owner_username: string | null;
 }
 interface PendingCommunity { id: string; name: string; slug: string; description: string; visibility: string; owner_username: string }
+interface PendingPost {
+  id: string; title: string | null; body: string; created_at: string;
+  author_id: string; username: string;
+  community_id: string; community_name: string; community_slug: string;
+}
+interface FlagRow { key: string; enabled: boolean; description: string | null; rolloutPercent: number }
 interface PendingResource { id: string; title: string; description: string; resource_type: string; author_username: string }
 interface Overview {
   northStar: { label: string; value: number; weekStart: string };
@@ -31,11 +37,43 @@ export default function Admin() {
   const { me } = useAuth();
   const { notify } = useToast();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState("reports");
   const [reason, setReason] = useState("");
   const [action, setAction] = useState("remove_content");
 
   const isAdmin = me?.role === "admin";
+
+  // The queue that previously had no door: posts enter pending_review and nobody could clear them.
+  const { data: pendingPosts, isLoading: postsLoading } = useQuery({
+    queryKey: ["admin", "pending-posts"],
+    queryFn: () => api.pendingPosts() as Promise<PendingPost[]>,
+    enabled: !!me,
+  });
+
+  const { data: flags } = useQuery({
+    queryKey: ["admin", "flags"],
+    queryFn: () => api.adminFlags() as Promise<FlagRow[]>,
+    enabled: isAdmin,
+  });
+
+  const reviewPost = useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: "approve" | "reject" }) =>
+      api.reviewPost(id, { decision }),
+    onSuccess: (_d, vars) => {
+      notify(vars.decision === "approve" ? "Post published" : "Post rejected", "success");
+      void queryClient.invalidateQueries({ queryKey: ["admin", "pending-posts"] });
+    },
+    onError: (err: unknown) => notify(errorMessage(err), "error"),
+  });
+
+  const toggleFlag = useMutation({
+    mutationFn: ({ key, enabled }: { key: string; enabled: boolean }) => api.setFlag(key, enabled),
+    onSuccess: () => {
+      notify("Flag updated", "success");
+      void queryClient.invalidateQueries({ queryKey: ["admin", "flags"] });
+    },
+    onError: (err: unknown) => notify(errorMessage(err), "error"),
+  });
 
   const { data: overview } = useQuery({
     queryKey: ["admin", "overview"],
@@ -97,15 +135,17 @@ export default function Admin() {
         subtitle="Reports, approvals and platform health. Every action is audited."
       />
 
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, minHeight: 36 }} variant="scrollable">
-        <Tab label={`Reports (${reports?.length ?? 0})`} sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
-        <Tab label={`Communities (${pendingCommunities?.length ?? 0})`} sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
-        <Tab label={`Resources (${pendingResources?.length ?? 0})`} sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
-        {isAdmin && <Tab label="Analytics" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />}
-        <Tab label="Audit log" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
+      <Tabs value={tab} onChange={(_, v) => setTab(v as string)} sx={{ mb: 2, minHeight: 36 }} variant="scrollable">
+        <Tab value="reports" label={`Reports (${reports?.length ?? 0})`} sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
+        <Tab value="posts" label={`Posts (${pendingPosts?.length ?? 0})`} sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
+        <Tab value="communities" label={`Communities (${pendingCommunities?.length ?? 0})`} sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
+        <Tab value="resources" label={`Resources (${pendingResources?.length ?? 0})`} sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
+        {isAdmin && <Tab value="analytics" label="Analytics" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />}
+        {isAdmin && <Tab value="flags" label="Feature flags" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />}
+        <Tab value="audit" label="Audit log" sx={{ minHeight: 36, textTransform: "none", fontWeight: 700 }} />
       </Tabs>
 
-      {tab === 0 && (
+      {tab === "reports" && (
         <>
           <Card sx={{ p: 2, mb: 2 }}>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }}>
@@ -156,7 +196,7 @@ export default function Admin() {
         </>
       )}
 
-      {tab === 1 && (
+      {tab === "communities" && (
         <Stack spacing={1.5}>
           {(pendingCommunities?.length ?? 0) === 0 && (
             <Card sx={{ p: 4, textAlign: "center" }}><Typography sx={{ fontWeight: 700 }}>No pending communities</Typography></Card>
@@ -181,7 +221,7 @@ export default function Admin() {
         </Stack>
       )}
 
-      {tab === 2 && (
+      {tab === "resources" && (
         <Stack spacing={1.5}>
           {(pendingResources?.length ?? 0) === 0 && (
             <Card sx={{ p: 4, textAlign: "center" }}><Typography sx={{ fontWeight: 700 }}>No pending resources</Typography></Card>
@@ -204,7 +244,7 @@ export default function Admin() {
         </Stack>
       )}
 
-      {tab === 3 && isAdmin && (
+      {tab === "analytics" && isAdmin && (
         <Box>
           {!overview && <Skeleton variant="rounded" height={240} />}
           {overview && (
@@ -256,7 +296,94 @@ export default function Admin() {
         </Box>
       )}
 
-      {tab === 4 && (
+      {tab === "posts" && (
+        <>
+          <Alert severity="info" sx={{ mb: 2 }}>
+            New and low-trust authors land here instead of the feed. Approving publishes immediately; rejecting
+            keeps the text for an appeal and records the reason in the audit log.
+          </Alert>
+          {postsLoading && <Skeleton variant="rounded" height={160} />}
+          {!postsLoading && (pendingPosts?.length ?? 0) === 0 && (
+            <Card sx={{ p: 4, textAlign: "center" }}>
+              <Typography sx={{ fontWeight: 700 }}>Nothing waiting</Typography>
+              <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
+                No posts are held for review. Contributions from new members will appear here.
+              </Typography>
+            </Card>
+          )}
+          <Stack spacing={2}>
+            {(pendingPosts ?? []).map((post) => (
+              <Card key={post.id} sx={{ p: 2.5 }}>
+                <Stack spacing={1.5}>
+                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                    <Chip size="small" label={post.community_name} />
+                    <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+                      @{post.username} · {new Date(post.created_at).toLocaleString()}
+                    </Typography>
+                  </Stack>
+                  {post.title && <Typography sx={{ fontWeight: 700 }}>{post.title}</Typography>}
+                  <Typography sx={{ fontSize: 14.5, whiteSpace: "pre-wrap" }}>{post.body}</Typography>
+                  <Stack direction="row" spacing={1.5}>
+                    <Button
+                      variant="contained" size="small"
+                      disabled={reviewPost.isPending}
+                      onClick={() => reviewPost.mutate({ id: post.id, decision: "approve" })}
+                    >
+                      Publish
+                    </Button>
+                    <Button
+                      size="small" color="error"
+                      disabled={reviewPost.isPending}
+                      onClick={() => reviewPost.mutate({ id: post.id, decision: "reject" })}
+                    >
+                      Reject
+                    </Button>
+                  </Stack>
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
+        </>
+      )}
+
+      {tab === "flags" && isAdmin && (
+        <>
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            Flags take effect within a minute across all running instances — the cache on this instance is cleared
+            immediately. Every change is audited with the actor and the previous value.
+          </Alert>
+          <Stack spacing={2}>
+            {(flags ?? []).map((flag) => (
+              <Card key={flag.key} sx={{ p: 2 }}>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "center" }}>
+                  <Box sx={{ flex: 1 }}>
+                    <Typography sx={{ fontWeight: 700, fontFamily: "monospace", fontSize: 13.5 }}>{flag.key}</Typography>
+                    <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+                      {flag.description ?? "No description. Adding one is a migration, not a code change."}
+                    </Typography>
+                  </Box>
+                  <Chip
+                    label={flag.enabled ? "on" : "off"}
+                    color={flag.enabled ? "success" : "default"}
+                    size="small"
+                    sx={{ minWidth: 56 }}
+                  />
+                  <Button
+                    size="small"
+                    variant={flag.enabled ? "outlined" : "contained"}
+                    disabled={toggleFlag.isPending}
+                    onClick={() => toggleFlag.mutate({ key: flag.key, enabled: !flag.enabled })}
+                  >
+                    Turn {flag.enabled ? "off" : "on"}
+                  </Button>
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
+        </>
+      )}
+
+      {tab === "audit" && (
         <Card sx={{ p: 2.5 }}>
           <Typography sx={{ fontWeight: 800, mb: 2 }}>Recent moderation actions</Typography>
           {(modLog?.length ?? 0) === 0 && <Typography sx={{ fontSize: 14, color: "text.secondary" }}>No actions recorded yet.</Typography>}

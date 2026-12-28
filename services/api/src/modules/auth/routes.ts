@@ -9,6 +9,7 @@ import { parseBody } from "../../lib/validate";
 import { loginSchema, passwordSchema, registerSchema } from "@createsphere/validation";
 import { dateOnlyInTimezone, hashPassword, isoPlusDays, nowIso, randomHex, sha256Hex, uuid, verifyPassword } from "../../lib/crypto";
 import { batch, execute, queryOne } from "../../lib/db";
+import { requireFlag } from "../../lib/flags";
 import { enforceRateLimit } from "../../middleware/rate-limit";
 import { clearSessionCookie, readCookie, SESSION_COOKIE, sessionCookie } from "../../middleware/auth";
 import { requireUser } from "../../middleware/permissions";
@@ -18,6 +19,8 @@ const SESSION_DAYS = 30;
 export const authRoutes = new Router();
 
 authRoutes.post("/auth/register", async (ctx) => {
+  // Operational switch, enforced centrally: closing registration must not require a deploy.
+  await requireFlag(ctx.env, "registration_open", "Registration is currently closed. Please check back soon.");
   const input = await parseBody(ctx.req, registerSchema);
   const ip = ctx.req.headers.get("CF-Connecting-IP") ?? "unknown";
   await enforceRateLimit(ctx, "register", await sha256Hex(ip));

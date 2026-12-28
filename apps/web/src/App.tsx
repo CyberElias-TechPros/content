@@ -3,6 +3,8 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./lib/auth";
 import Shell from "./components/Shell";
+import ErrorBoundary from "./components/ErrorBoundary";
+import NotFound from "./pages/NotFound";
 
 /** Route-level code splitting: keeps the first paint small.
  *  The landing/auth pages stay eager because they are the first screen for new visitors. */
@@ -51,6 +53,7 @@ export default function App() {
   const { me, loading } = useAuth();
 
   return (
+    <ErrorBoundary>
     <Suspense fallback={<Booting />}>
     <Routes>
       <Route path="/" element={loading ? <Booting /> : me ? <Navigate to="/home" replace /> : <Landing />} />
@@ -78,8 +81,10 @@ export default function App() {
         <Route path="/admin" element={<Admin />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* A real 404, not a silent redirect home: a stale share link should say so. */}
+      <Route path="*" element={<NotFound />} />
     </Routes>
     </Suspense>
+    </ErrorBoundary>
   );
 }

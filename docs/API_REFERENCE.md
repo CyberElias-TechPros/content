@@ -43,7 +43,7 @@ Paginated lists add `meta.nextCursor` and `meta.hasMore`. Pass `?cursor=<nextCur
 | `CONFLICT` | 409 | Duplicate email/username, already joined, stale version |
 | `RATE_LIMITED` | 429 | Rate limit hit; `Retry-After` header is set |
 | `QUOTA_EXCEEDED` | 429 | A daily budget would be exceeded |
-| `FEATURE_DISABLED` | 403 | Route exists but is unavailable on this deployment (e.g. no media binding) |
+| `FEATURE_DISABLED` | 403 | Route exists but is switched off (a feature flag, or a missing binding) |
 | `DEPENDENCY_UNAVAILABLE` | 503 | Downstream binding failed (D1/R2) |
 | `INTERNAL` | 500 | Unexpected. Logged with `requestId` |
 
@@ -341,6 +341,46 @@ Nothing is deleted silently.
   a signed-URL path exists.
 - Delivery goes through the Worker, so each image costs one request against the 100,000/day budget on first
   load and **zero** on repeat loads thanks to immutable caching.
+
+---
+
+## 16b. Operations (admin)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/admin/flags` | admin | Bare array of `{ key, enabled, description, rolloutPercent }` |
+| `PATCH` | `/admin/flags/:key` | admin | Body `{ enabled: boolean }`. 404 for an unknown key, 400 for a non-boolean |
+| `GET` | `/admin/posts/pending` | admin | Held posts with author + community context. `?limit=` capped at 50 |
+| `POST` | `/admin/posts/:id/review` | admin | Body `{ decision: "approve" \| "reject", reason?: string }`. 409 if not awaiting review |
+
+**Flags** are read only through `lib/flags.ts`, cached 60 s per isolate and **defaulting to off** when a row is
+missing or the database is unreachable — a kill switch that fails open is not a kill switch. A write clears the
+cache on the acting isolate immediately, so a toggle is effective at once there and within a minute elsewhere.
+Currently enforced: `registration_open` (password **and** passkey signup), `uploads_enabled`, and
+`community_creation_open` for non-admins. `monetisation_enabled` exists and stays off until the retention gate.
+
+**Rejecting a post** sets its status to `removed`, because `posts.status` is constrained to
+`draft | pending_review | published | removed` by migration 0003 and SQLite cannot widen a CHECK without a table
+rebuild. The distinction between "rejected at review" and "removed later" lives in the audit log, which is what an
+appeal would be judged against.
+
+---
+
+## 16c. Response hardening
+
+Every response — success, error, 404, 401, preflight — carries:
+
+| Header | Value |
+|---|---|
+| `X-Frame-Options` | `DENY` |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (a route may set a stricter policy; `frame-ancestors` is guaranteed either way) |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` — **production only** |
+
+Applied centrally in the Worker entry point, so no route can forget them. Request bodies are capped before any
+handler reads them: **64 KB** for JSON, **6 MB** on upload routes, via `Content-Length`.
 
 ---
 

@@ -27,6 +27,8 @@ import { rewardsRoutes } from "./modules/rewards/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { moderationRoutes } from "./modules/moderation/routes";
 import { analyticsRoutes } from "./modules/analytics/routes";
+import { adminRoutes } from "./modules/admin/routes";
+import { assertBodyWithinLimit, PayloadTooLargeError, withSecurityHeaders } from "./lib/security";
 
 export type { Env };
 
@@ -73,7 +75,8 @@ api
   .absorb(notificationRoutes)
   .absorb(moderationRoutes)
   .absorb(analyticsRoutes)
-  .absorb(mediaRoutes);
+  .absorb(mediaRoutes)
+  .absorb(adminRoutes);
 
 /**
  * Liveness vs readiness, deliberately split.
@@ -148,8 +151,7 @@ api.get("/", async (ctx) =>
     endpoints: api.list().filter((r) => !r.path.startsWith("/admin")),
   }), false);
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+async function dispatch(request: Request, env: Env): Promise<Response> {
     const requestId = crypto.randomUUID();
     const url = new URL(request.url);
 
@@ -170,6 +172,17 @@ export default {
     const match = api.match(request.method, path);
     if (!match) {
       return fail(ctx, ApiError.notFound(`No route for ${request.method} ${path}`));
+    }
+
+    // Cheap size guard before any handler reads the body (SEC-02). Rejecting here keeps an oversized payload
+    // from reaching request.json(), which would parse it at CPU cost we cannot afford on the free plan.
+    try {
+      assertBodyWithinLimit(request, path);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return fail(ctx, ApiError.validation(err.message));
+      }
+      throw err;
     }
 
     try {
@@ -212,6 +225,16 @@ export default {
       }
       return fail(ctx, err);
     }
+}
+
+export default {
+  /**
+   * Every response leaves through here, so the security headers cannot be forgotten by a single route. A handler
+   * that returned a bare `new Response(...)` still gets hardened.
+   */
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const response = await dispatch(request, env);
+    return withSecurityHeaders(response, env);
   },
 };
 

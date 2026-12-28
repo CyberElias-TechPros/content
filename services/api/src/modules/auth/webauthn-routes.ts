@@ -5,6 +5,7 @@ import { Router } from "../../lib/router";
 import { ok } from "../../lib/response";
 import { ApiError } from "../../lib/errors";
 import { requireUser } from "../../middleware/permissions";
+import { requireFlag } from "../../lib/flags";
 import { enforceRateLimit } from "../../middleware/rate-limit";
 import { sessionCookie } from "../../middleware/auth";
 import { sha256Hex } from "../../lib/crypto";
@@ -35,6 +36,8 @@ webauthnRoutes.get("/auth/webauthn/config", async (ctx) => {
 // ---------------------------------------------------------------- signup (passkey-first)
 
 webauthnRoutes.post("/auth/webauthn/signup/options", async (ctx) => {
+  // Same switch as password registration — otherwise closing signups would only close half of them.
+  await requireFlag(ctx.env, "registration_open", "Registration is currently closed. Please check back soon.");
   const ip = ctx.req.headers.get("CF-Connecting-IP") ?? "unknown";
   await enforceRateLimit(ctx, "register", await sha256Hex(ip));
 

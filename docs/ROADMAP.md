@@ -7,16 +7,16 @@ Measured from the repository, not from memory:
 
 | Metric | Count |
 |---|---|
-| API routes | 83 |
+| API routes | 87 |
 | OpenAPI operations | 86 |
 | Web pages | 20 |
 | Migrations | 16 |
 | Tables | 83 |
-| Unit tests | 51 |
-| E2E checks (synthetic auth + real HTTP) | 59 |
+| Unit tests | 72 |
+| E2E checks (synthetic auth + real HTTP) | 82 |
 | Docs | 10 |
 | Unresolved issues | 17 (see §W) |
-| Tracked items | **398** — 143 done · 217 pending · 9 next · 12 partial · 15 blocked on you · 3 decisions · 5 rejected |
+| Tracked items | **398** — 160 done · 202 pending · 3 next · 14 partial · 15 blocked on you · 3 decisions · 5 rejected |
 
 Run `npm run stats` after any big change; it regenerates the numbers above so this table cannot quietly rot.
 Cross-check against the running Worker: `/api/v1/openapi` reports 80 paths / 86 operations, generated from the
@@ -52,23 +52,19 @@ portability audit, CI, or a written verification step. Work that "seems fine" is
 
 ---
 
-## NOW — the next twelve actions, in order
+## NOW — the next actions, in order
 
-These are the highest-value unblocked items. Each is small enough to finish in one sitting.
+Done in the last pass: `ErrorBoundary`, a real 404, security headers, the body cap, the flag engine, and the
+pending-post queue end to end. The highest-value unblocked items remaining:
 
-1. `[>]` **WEB-04.1** Add an `ErrorBoundary` around the router — a render error should not white-screen the app.
-2. `[>]` **WEB-05.1** Add a catch-all `*` route with a real 404 page that links home.
-3. `[>]` **SEC-01.1** Security-headers middleware: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
-   `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, HSTS in production only.
-4. `[>]` **SEC-02.1** Cap JSON bodies (64 KB) in the router before parsing, so a large POST cannot burn CPU.
-5. `[>]` **MDI-05.1** Wire `media_urls` into post creation + the composer upload button (API is already tested).
-6. `[>]` **MOD-04.1** Pending-posts queue in the admin UI — posts already enter `pending_review` with no screen.
-7. `[>]` **ADM-04.1** Feature-flag engine: the `feature_flags` table exists and **nothing reads it**.
-8. `[>]` **DSC-01.1** Search box + results page over the existing `q` parameters.
-9. `[ ]` **DSC-02.1** FTS5 virtual tables + triggers + `MATCH` escaping for posts and resources.
-10. `[ ]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
-11. `[ ]` **DEP-06.1** `scripts/smoke.mjs` — one command that asserts the deployed origin works end to end.
-12. `[ ]` **DOC-02.1** `FREE_SERVICE_CATALOGUE.md` — the register that is still missing.
+1. `[>]` **MDI-05.1** Composer file picker → `uploadMedia` → attach to a post (the API is already e2e-verified).
+2. `[ ]` **DSC-01.1** Search box + results page over the existing `q` parameters.
+3. `[ ]` **DSC-02.1** FTS5 virtual tables + triggers + `MATCH` escaping for posts and resources.
+4. `[ ]` **WEB-05.2** Per-page `<title>`, meta description and Open Graph tags for shareable links.
+5. `[ ]` **CAP-03.1** Instrument rows-written per action, so the 2,500-DAU estimate becomes a measurement.
+6. `[ ]` **DEP-06.1** `scripts/smoke.mjs` — one command that asserts the deployed origin works end to end.
+7. `[ ]` **DOC-02.1** `FREE_SERVICE_CATALOGUE.md` — the register that is still missing.
+8. `[ ]` **WEB-03.1** Accessibility: labels, focus rings, contrast — the app has four `aria-` attributes today.
 
 **Blocked on you (cannot start without):** domain (§DEP-01), D1 id (§DEP-02), R2 bucket confirm (§DEP-03),
 `SESSION_SECRET` (§DEP-04), Turnstile keys (§TRU-01).
@@ -368,10 +364,11 @@ These are the highest-value unblocked items. Each is small enough to finish in o
 - `[ ]` 03.3 Escalation policy for illegal content, with a named contact
 - `[ ]` 03.4 Automated NSFW screening — `[-]` no free reliable model; rely on reports + review
 
-**MOD-04 Pending posts UI** — `[ ]`
-- `[ ]` 04.1 Queue screen listing `pending_review` posts
-- `[ ]` 04.2 Approve / reject with a reason, writing to the audit log
+**MOD-04 Pending posts UI** — `[x]`
+- `[x]` 04.1 `GET /admin/posts/pending` + admin tab, oldest first
+- `[x]` 04.2 Approve / reject, audited; reject keeps the text for an appeal
 - `[ ]` 04.3 Badge the count in admin nav so it cannot be ignored
+- `[ ]` 04.4 Notify the author when their post is published or rejected
 
 ---
 
@@ -387,11 +384,12 @@ These are the highest-value unblocked items. Each is small enough to finish in o
 - `[ ]` 02.2 Ledger viewer with filters
 - `[ ]` 02.3 CSV export for members and reports
 
-**ADM-04 Feature flags** — `[ ]` **the table exists and no code reads it**
-- `[ ]` 04.1 `lib/flags.ts`: cached flag lookup, 60s in-memory, safe default = off
-- `[ ]` 04.2 Enforce flags on the server for every monetisation and experimental route
-- `[ ]` 04.3 Admin toggle UI with rollout percentage
-- `[ ]` 04.4 Test: a flag-off route returns `FEATURE_DISABLED` (prove the guard fires)
+**ADM-04 Feature flags** — `[x]` (the table is now read by code, not just written by a migration)
+- `[x]` 04.1 `lib/flags.ts`: 60s per-isolate cache, default deny, safe on a dead database
+- `[x]` 04.2 Enforced on password signup, passkey signup, uploads and community creation
+- `[x]` 04.3 Admin toggle panel listing every flag with its description
+- `[x]` 04.4 Tests prove the guard fires: flag off → `FEATURE_DISABLED` on a real HTTP call
+- `[ ]` 04.5 Rollout percentage evaluation (the column exists; percent rollout is not implemented)
 
 ---
 
@@ -434,13 +432,13 @@ These are the highest-value unblocked items. Each is small enough to finish in o
 - `[ ]` 03.4 Route changes announced to screen readers; skip-to-content link
 - `[ ]` 03.5 Axe run in CI once Playwright exists
 
-**WEB-04 Resilience** — `[ ]`
-- `[ ]` 04.1 `ErrorBoundary` around the router with a recovery action
+**WEB-04 Resilience** — `[~]`
+- `[x]` 04.1 `ErrorBoundary` around the router with a recovery action; stack hidden in production
 - `[ ]` 04.2 Global fetch error handling: 401 → login, 429 → back-off message, 5xx → retry
 - `[ ]` 04.3 Offline banner using `navigator.onLine`
 
-**WEB-05 Routing & metadata** — `[ ]`
-- `[ ]` 05.1 Catch-all 404 route with a real page
+**WEB-05 Routing & metadata** — `[~]`
+- `[x]` 05.1 Catch-all 404 route with a real page that says the link may be stale
 - `[ ]` 05.2 Per-page `<title>` and meta description
 - `[ ]` 05.3 Open Graph + Twitter card tags with a generated preview image
 - `[ ]` 05.4 `theme-color`, favicon set, `manifest.webmanifest` (installable PWA, free)
@@ -455,17 +453,17 @@ These are the highest-value unblocked items. Each is small enough to finish in o
 
 # §P — Security hardening
 
-**SEC-01 Headers** — `[ ]` **no security headers are sent today**
-- `[ ]` 01.1 `X-Frame-Options: DENY` (or CSP `frame-ancestors`)
-- `[ ]` 01.2 `X-Content-Type-Options: nosniff`
-- `[ ]` 01.3 `Referrer-Policy: strict-origin-when-cross-origin`
-- `[ ]` 01.4 `Permissions-Policy` denying camera/mic/geolocation
-- `[ ]` 01.5 HSTS, production only
+**SEC-01 Headers** — `[x]` (applied centrally in `lib/security.ts`, so no route can forget)
+- `[x]` 01.1 `X-Frame-Options: DENY` + CSP `frame-ancestors`
+- `[x]` 01.2 `X-Content-Type-Options: nosniff`
+- `[x]` 01.3 `Referrer-Policy: strict-origin-when-cross-origin`
+- `[x]` 01.4 `Permissions-Policy` denying camera/mic/geolocation
+- `[x]` 01.5 HSTS, production only (never from a local Worker)
 - `[ ]` 01.6 CSP in report-only mode first, then enforce — inline MUI styles are the usual snag
 
 **SEC-02 Request hygiene** — `[~]`
 - `[x]` 02.0 JSON-only guard with a documented binary allow-list (CSRF defence preserved)
-- `[ ]` 02.1 Global body cap (64 KB JSON; 5 MB on upload routes)
+- `[x]` 02.1 Global body cap (64 KB JSON; 6 MB on upload routes), checked before parsing
 - `[ ]` 02.2 Reject unknown top-level JSON keys on write endpoints (validation package already supports strict mode)
 - `[ ]` 02.3 Normalise and cap every free-text field
 
@@ -631,17 +629,17 @@ Every one is real, verified in the repo, and either scheduled above or accepted 
 
 | ID | Issue | Severity | Where it lives |
 |---|---|---|---|
-| W-01 | `feature_flags` table exists; **no code reads it** | High | §ADM-04 |
-| W-02 | No security headers (XFO, nosniff, referrer, HSTS) | High | §SEC-01 |
-| W-03 | No global request body cap | High | §SEC-02 |
+| W-01 | ~~`feature_flags` unread~~ **fixed** — engine enforces three flags | Resolved | §ADM-04 |
+| W-02 | ~~No security headers~~ **fixed** — central middleware | Resolved | §SEC-01 |
+| W-03 | ~~No body cap~~ **fixed** — 64 KB / 6 MB before parse | Resolved | §SEC-02 |
 | W-04 | No legal pages; no data export | High | §LEG-01 |
 | W-05 | Media uploads keep EXIF, including GPS coordinates | High | §MDI-05.5 |
 | W-06 | Media is public-by-link — unsafe for private groups | High | §MDI-05.6 |
-| W-07 | No `ErrorBoundary`; a render error white-screens | Medium | §WEB-04 |
-| W-08 | No 404 route | Medium | §WEB-05 |
+| W-07 | ~~No `ErrorBoundary`~~ **fixed** | Resolved | §WEB-04 |
+| W-08 | ~~No 404 route~~ **fixed** | Resolved | §WEB-05 |
 | W-09 | Only 4 `aria-` attributes app-wide | Medium | §WEB-03 |
 | W-10 | No email; no address verification | Medium | §EML-01 |
-| W-11 | Posts enter `pending_review` with no admin queue | Medium | §MOD-04 |
+| W-11 | ~~No pending-post queue~~ **fixed** end to end | Resolved | §MOD-04 |
 | W-12 | `analytics_events` endpoint unused by the client | Low | §ANL-02.3 |
 | W-13 | No Cron; missions have fixed windows | Medium | §DEP-09 |
 | W-14 | R2 verified only against a **simulated** bucket | Medium | §DEP-06.3 |

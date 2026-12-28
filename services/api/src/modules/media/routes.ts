@@ -10,6 +10,7 @@ import { Router } from "../../lib/router";
 import { ApiError } from "../../lib/errors";
 import { ok } from "../../lib/response";
 import { requireUser } from "../../middleware/permissions";
+import { requireFlag } from "../../lib/flags";
 import { enforceRateLimit } from "../../middleware/rate-limit";
 import { execute, queryOne } from "../../lib/db";
 import { nowIso, uuid, sha256Hex } from "../../lib/crypto";
@@ -43,6 +44,8 @@ mediaRoutes.post("/media", async (ctx) => {
   if (!storageAvailable(ctx.env)) {
     throw new ApiError("FEATURE_DISABLED", "Media storage is not configured on this deployment.");
   }
+  // Coarser than the byte ceiling and separate from it: the ceiling protects the quota, this protects a bad day.
+  await requireFlag(ctx.env, "uploads_enabled", "Uploads are temporarily paused. Please try again shortly.");
   await enforceRateLimit(ctx, "upload", await sha256Hex(`media:${user.id}`));
 
   const purpose = ctx.url.searchParams.get("purpose") ?? "post";
